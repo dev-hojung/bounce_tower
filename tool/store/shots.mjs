@@ -1,11 +1,14 @@
 // 스토어 등록용 스크린샷 생성 — 실제 게임(assets/www)을 폰 해상도 헤드리스 크롬으로 띄워 캡처한다.
 //   cd tool/store && npm i && node shots.mjs
-// 결과: store/screenshots/*.png (1080x1920, Play/App Store 제출 규격)
+// 결과: store/screenshots/*.png (1080x1920, Play 제출 규격)
+// iOS: SHOT_W/SHOT_H(CSS px)·SHOT_SCALE·SHOT_OUT 로 기기 크기 지정 (실제 기기 CSS 폭·배율로 찍어야 화면 비율이 실제와 같다)
+//   SHOT_LANG=ko|en 으로 게임 언어 고정. iOS 전체(아이폰 6.9" 1320x2868 + 아이패드 13" 2064x2752, 한·영): ./ios-shots.sh
 import { chromium } from 'playwright-core';
 import http from 'http'; import fs from 'fs'; import path from 'path';
 const here = path.dirname(new URL(import.meta.url).pathname);
 const www = path.resolve(here, '../../assets/www');
-const out = path.resolve(here, '../../store/screenshots');
+const out = path.resolve(here, '../../store', process.env.SHOT_OUT || 'screenshots');
+const W = +(process.env.SHOT_W || 1080), H = +(process.env.SHOT_H || 1920), SCALE = +(process.env.SHOT_SCALE || 1);
 fs.mkdirSync(out, { recursive: true });
 const mime = { '.html': 'text/html', '.js': 'application/javascript' };
 const server = http.createServer((req, res) => {
@@ -16,7 +19,7 @@ const server = http.createServer((req, res) => {
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true,
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
-const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
+const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: SCALE });
 page.on('pageerror', e => console.log('JS ERROR:', e.message));
 
 // 진행도가 있는 상태로 보이도록 세이브를 미리 심는다(실제 플레이로 도달 가능한 값).
@@ -33,7 +36,7 @@ await page.addInitScript(() => {
     season: { id: 'S19', best: 540 },
   }));
 });
-await page.goto('http://localhost:8091/index.html');
+await page.goto('http://localhost:8091/index.html' + (process.env.SHOT_LANG ? '?lang=' + process.env.SHOT_LANG : ''));
 await page.waitForTimeout(2500);
 await page.evaluate(() => {   // 개발용 튜닝 패널 숨김
   const p = document.getElementById('panel'); if (p) p.style.display = 'none';

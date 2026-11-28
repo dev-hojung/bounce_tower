@@ -58,12 +58,12 @@ class DefaultFirebaseOptions {
   );
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyC5m9LCCjDpGX8GJADkpJ170mlMYNegBK8',
-    appId: '1:760562010684:ios:451a67d627acd908655139',
+    appId: '1:760562010684:ios:486840a2db2ca079655139',
     messagingSenderId: '760562010684',
     projectId: 'bounce-tower',
     storageBucket: 'bounce-tower.firebasestorage.app',
     androidClientId: '760562010684-62otmraprapj0jhamlf02ajholvkkh9b.apps.googleusercontent.com',
-    iosClientId: '760562010684-mcgfui8p8bqm02a34h93tfi4b1aetfpp.apps.googleusercontent.com',
-    iosBundleId: 'com.bouncetower.bounceTower',
+    iosClientId: '760562010684-pn2ne64gaiki0s2fog2h6d8c86ppfq78.apps.googleusercontent.com',
+    iosBundleId: 'com.bounce.tower',
   );
 }
