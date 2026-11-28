@@ -296,11 +296,11 @@ class _AdUnits {
   static const _testRewardedAndroid = 'ca-app-pub-3940256099942544/5224354917';
   static const _testRewardedIos = 'ca-app-pub-3940256099942544/1712485313';
 
-  // TODO(A2, 대표 승인 후): 실제 광고 단위 ID로 교체.
+  // iOS: 실제 광고 단위 (2026-11-28 대표 전달). Android: TODO(A2) 대표가 ID를 주면 교체.
   static const _releaseInterstitialAndroid = _testInterstitialAndroid;
-  static const _releaseInterstitialIos = _testInterstitialIos;
+  static const _releaseInterstitialIos = 'ca-app-pub-2629679506425191/9422764607';
   static const _releaseRewardedAndroid = _testRewardedAndroid;
-  static const _releaseRewardedIos = _testRewardedIos;
+  static const _releaseRewardedIos = 'ca-app-pub-2629679506425191/5675091284';
 
   static String get interstitial => !kReleaseMode
       ? (Platform.isAndroid ? _testInterstitialAndroid : _testInterstitialIos)

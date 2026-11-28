@@ -15,7 +15,7 @@
 		</array>
 		<!-- AdMob App ID (현재 Google 테스트 App ID — 출시 전 본인 계정 ID로 교체) -->
 		<key>GADApplicationIdentifier</key>
-		<string>ca-app-pub-3940256099942544~1458002511</string>
+		<string>ca-app-pub-2629679506425191~9093647459</string>
 		<!-- SKAdNetwork: iOS 광고 어트리뷰션(설치 기여). AdMob + 미디에이션 네트워크 50개.
 		     출처: https://developers.google.com/admob/ios/ios14 — 미디에이션을 추가하면 갱신할 것. -->
 		<key>SKAdNetworkItems</key>
