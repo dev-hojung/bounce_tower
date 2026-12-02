@@ -148,6 +148,10 @@
   .rankrow .rk { width:30px; color:#8a8aa0; font-weight:800; font-size:15px; text-align:center; }
   .rankrow .nm { flex:1; color:#fff; font-weight:600; font-size:15px; }
   .rankrow .sc { color:#ffd84d; font-weight:800; font-size:15px; }
+  .rankmeta { text-align:center; color:#8a8aa0; font-size:12px; margin:-6px 0 10px; }
+  .rankmeta .rlink { color:#4dd2ff; text-decoration:underline; cursor:pointer; }
+  .rankmeta .rwarn { color:#ffb84d; margin-top:4px; }
+  #rankMore { margin:10px auto 4px; display:block; }
 
   /* ===== 광고 목업 ===== */
   #admodal { position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column; align-items: center; justify-content: center; background: #000; }
@@ -317,6 +321,7 @@
     <div class="shoptab" data-rank="season" data-ko="🏅 시즌">🏅 Season</div>
   </div>
   <div class="tier" id="tierBox"></div>
+  <div class="rankmeta" id="rankMeta"></div>
   <div class="scroll" id="rankList"></div>
 </div>
 
@@ -1071,10 +1076,13 @@ function commitRun() {
   const earned = earnedCoins(coinMult);   // 광고 2배 · 부스터 · 이벤트 배율 포함
   SAVE.coins += earned;
   if (earned > 0) SFX.coin();
+  // #153 쓰기 축소: 전체·시즌 최고점 중 하나라도 오른 판에서만 랭킹에 제출한다.
+  // (갱신 전 값과 비교해야 하므로 SAVE를 바꾸기 전에 판정)
+  const improved = score > SAVE.best || score > SAVE.season.best;
   if (score > SAVE.best) SAVE.best = score;
   if (score > SAVE.season.best) SAVE.season.best = score;
   checkSeasonSkin();               // 시즌 목표 달성 시 한정 스킨 해금
-  submitScoreNative();             // 랭킹 서버에 최고 점수 제출(네이티브 전용)
+  if (improved) submitScoreNative();   // 랭킹 서버에 최고 점수 제출(네이티브 전용)
   // 미션 진행
   const pr = SAVE.missions.prog;
   pr.combo = Math.max(pr.combo, runMaxCombo);
@@ -1604,11 +1612,32 @@ function showInterstitialThen(cb) {
   setTimeout(go, 15000);
   try { window.showInterstitialNative().then(go).catch(go); } catch (e) { go(); }
 }
+// 마지막으로 서버 반영이 확인된 제출 값. 기기별 값이라 SAVE(클라우드 백업 대상)에
+// 넣지 않고 별도 키에 둔다 — SAVE에 넣으면 기록할 때마다 cloudSave 쓰기가 한 번 더 생긴다.
+const SUBMIT_KEY = 'bt_submitted_v1';
+function submitSnapshot() {
+  return { uid: (_acct && _acct.uid) || '', best: SAVE.best, name: SAVE.nickname,
+           seasonId: SAVE.season.id, seasonBest: SAVE.season.best };
+}
+function loadSubmitted() {
+  try { return JSON.parse(localStorage.getItem(SUBMIT_KEY) || 'null'); } catch (e) { return null; }
+}
+// 놓친 제출이 있는가: 계정·최고점·닉네임·(점수가 있는)시즌 최고점 중 하나라도 다르면 true.
+function submitPending(sub, cur) {
+  if (!cur || cur.best <= 0) return false;            // 0점 행은 만들지 않는다
+  if (!sub) return true;
+  if (sub.uid !== cur.uid || sub.best !== cur.best || sub.name !== cur.name) return true;
+  if (cur.seasonBest > 0 && (sub.seasonId !== cur.seasonId || sub.seasonBest !== cur.seasonBest)) return true;
+  return false;
+}
 function submitScoreNative() {
   if (!nativeBridge()) return;
+  const snap = submitSnapshot();
   try {
-    window.flutter_inappwebview.callHandler(
-      'submitScore', SAVE.best, SAVE.nickname, SAVE.season.best);
+    Promise.resolve(window.flutter_inappwebview.callHandler(
+      'submitScore', snap.best, snap.name, snap.seasonBest)).then(function (ok) {
+        if (ok === true) { try { localStorage.setItem(SUBMIT_KEY, JSON.stringify(snap)); } catch (e) {} }
+      }).catch(function () {});
   } catch (e) {}
 }
 
@@ -1703,7 +1732,9 @@ async function cloudResync() {
   refreshMeta();
   applyTheme();
   save();                                   // 병합 결과를 로컬 저장 + 클라우드로 푸시
-  if (SAVE.best > 0) submitScoreNative();   // 새 uid의 랭킹 행 갱신(0점 행은 만들지 않음)
+  // 새 uid의 랭킹 행 갱신 + 지난 실행에서 놓친 제출 복구(#153).
+  // 마지막 제출이 확인된 값과 같으면 다시 쓰지 않는다(앱 시작마다 쓰기 2회 절약). 0점 행은 만들지 않음.
+  if (submitPending(loadSubmitted(), submitSnapshot())) submitScoreNative();
 }
 function acctErrText(code) {
   const m = ACCT_ERR[code];
@@ -1847,26 +1878,69 @@ function rankRows(rows, sub, season) {
   });
 }
 let rankMode = 'all';   // 'all' | 'season'
-async function renderRank() {
+let _rankSeq = 0;       // 탭을 빠르게 오갈 때 늦게 온 응답이 화면을 덮지 않게
+function rankAgoText(ms) {
+  const min = Math.floor(Math.max(0, Date.now() - ms) / 60000);
+  if (min < 1) return L('Updated just now', '방금 갱신');
+  if (min < 60) return L('Updated ' + min + ' min ago', min + '분 전 갱신');
+  const h = Math.floor(min / 60);
+  return L('Updated ' + h + ' h ago', h + '시간 전 갱신');
+}
+// 갱신 시각 · 새로고침 줄과 실패 안내 줄. data=null이면 목업(갱신 시각 없음).
+function rankMetaRender(data, warn) {
+  const box = $('rankMeta');
+  let h = '';
+  if (data && data.fetchedAt) {
+    h += '<div>' + rankAgoText(data.fetchedAt) + ' · <span class="rlink" id="rankRefresh">' + L('Refresh', '새로고침') + '</span></div>';
+  }
+  if (warn) h += '<div class="rwarn">' + warn + '</div>';
+  box.innerHTML = h;
+  box.style.display = h ? '' : 'none';
+  const rf = $('rankRefresh');
+  if (rf) rf.onclick = () => { SFX.ui(); renderRank({ force: true }); };
+}
+// opts: { more: 상위 50 보기, force: 새로고침 }. 조회 정책(캐시·쿨다운)은 Dart가 강제한다.
+async function renderRank(opts) {
+  opts = opts || {};
+  const seq = ++_rankSeq;
   const season = rankMode === 'season';
   const myBest = season ? SAVE.season.best : SAVE.best;
+  let warn = '';
   // 1) 네이티브(Firebase) 실데이터 시도
   if (nativeBridge()) {
+    let data = null;
     try {
-      const data = await window.flutter_inappwebview.callHandler(
-        season ? 'getSeasonLeaderboard' : 'getLeaderboard', myBest);
-      if (data && data.top && data.top.length) {
-        const rows = data.top.map(t => ({ nm: t.name, sc: t.best, you: !!t.me }));
-        rankRows(rows, data.myRank ? L('My rank #' + data.myRank, '내 순위 ' + data.myRank + '위') : '', season);
-        return;
+      data = await window.flutter_inappwebview.callHandler(
+        season ? 'getSeasonLeaderboard' : 'getLeaderboard', myBest,
+        { more: !!opts.more, force: !!opts.force, name: SAVE.nickname });
+    } catch (e) { data = null; }
+    if (seq !== _rankSeq) return;
+    if (data && data.top && data.top.length) {
+      const rows = data.top.map(t => ({ nm: t.name, sc: t.best, you: !!t.me }));
+      rankRows(rows, data.myRank ? L('My rank #' + data.myRank, '내 순위 ' + data.myRank + '위') : '', season);
+      if (data.canMore) {
+        const more = document.createElement('button');
+        more.className = 'btn ghost'; more.id = 'rankMore';
+        more.textContent = L('Show top 50', '상위 50위까지 보기');
+        more.onclick = () => { SFX.ui(); more.disabled = true; renderRank({ more: true }); };
+        $('rankList').appendChild(more);
       }
-    } catch (e) {}
+      const failed = data.error && data.error !== 'cooldown';
+      rankMetaRender(data, failed ? L("Couldn't refresh. Showing earlier results.", '갱신하지 못해 이전 결과를 보여 줘요.') : '');
+      if (opts.force && data.error === 'cooldown') {
+        toast(L('Just updated. Try again in a few minutes.', '방금 갱신했어요. 몇 분 뒤에 다시 시도해 주세요.'));
+      }
+      return;
+    }
+    // 서버에 실제 행이 아직 없는(첫 사용자) 정상 응답이면 안내하지 않는다
+    if (!data || data.error) warn = L('Ranking is unavailable right now. Please try again later.', '지금은 랭킹을 불러올 수 없어요. 잠시 후 다시 시도해 주세요.');
   }
   // 2) 폴백: 봇 목업 랭킹 (시즌은 기간이 짧으니 봇 점수도 낮게 잡는다)
   const all = BOTS.map(b => ({ nm: b[0], sc: season ? Math.floor(b[1] * 0.6) : b[1], you: false }));
   all.push({ nm: L('YOU', '나'), sc: myBest, you: true });
   all.sort((a, b) => b.sc - a.sc);
   rankRows(all, '', season);
+  rankMetaRender(null, warn);
 }
 
 // ---- 이벤트 바인딩 ----

@@ -191,6 +191,18 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     return v is num ? v.toInt() : 0;
   }
 
+  /// 랭킹 조회 두 번째 인자 `{ more, force, name }`. 없으면 전부 기본값(하위 호환).
+  static ({bool more, bool force, String? name}) _rankOpts(
+      List<dynamic> args) {
+    final o = (args.length > 1 && args[1] is Map) ? args[1] as Map : const {};
+    final name = o['name'];
+    return (
+      more: o['more'] == true,
+      force: o['force'] == true,
+      name: name is String && name.isNotEmpty ? name : null,
+    );
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -258,31 +270,40 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               },
             );
 
-            // 랭킹: 최고 점수 제출
+            // 랭킹: 최고 점수 제출 → 모든 쓰기 성공 여부(bool)
             // callHandler('submitScore', best, name, seasonBest)
+            // 웹은 최고점(전체·시즌)이 오른 판에서만 부른다(#153 쓰기 축소).
             controller.addJavaScriptHandler(
               handlerName: 'submitScore',
               callback: (args) {
                 final name = args.length > 1 ? '${args[1]}' : 'Player';
-                _ranking.submitScore(_argInt(args, 0), name,
+                return _ranking.submitScore(_argInt(args, 0), name,
                     seasonBest: _argInt(args, 2));
-                return null;
               },
             );
 
-            // 랭킹: 상위 100 + 내 순위 — callHandler('getLeaderboard', myBest)
+            // 랭킹: 상위 20(더 보기 50) + 내 순위 — 로컬 캐시(#153)
+            // callHandler('getLeaderboard', myBest, { more, force, name })
+            // 응답 { top, myRank, myBest, fetchedAt, stale, count, canMore, error }
             // Firebase 미설정이면 null 반환 → 웹은 목업 랭킹 사용
             controller.addJavaScriptHandler(
               handlerName: 'getLeaderboard',
-              callback: (args) => _ranking.getLeaderboard(_argInt(args, 0)),
+              callback: (args) {
+                final o = _rankOpts(args);
+                return _ranking.getLeaderboard(_argInt(args, 0),
+                    more: o.more, force: o.force, name: o.name);
+              },
             );
 
-            // 시즌 랭킹 — callHandler('getSeasonLeaderboard', mySeasonBest)
+            // 시즌 랭킹 — callHandler('getSeasonLeaderboard', mySeasonBest, opts)
             // 전체 랭킹 형태 + { seasonId, seasonIndex, endsAt }
             controller.addJavaScriptHandler(
               handlerName: 'getSeasonLeaderboard',
-              callback: (args) =>
-                  _ranking.getSeasonLeaderboard(_argInt(args, 0)),
+              callback: (args) {
+                final o = _rankOpts(args);
+                return _ranking.getSeasonLeaderboard(_argInt(args, 0),
+                    more: o.more, force: o.force, name: o.name);
+              },
             );
 
             // 알림 권한 — callHandler('requestNotificationPermission')

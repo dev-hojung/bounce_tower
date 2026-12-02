@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'firebase_options.dart';
+import 'leaderboard_cache.dart';
 
 /// 계정(익명 → Google/Apple 연결) + 크로스플랫폼 랭킹 + 클라우드 세이브.
 /// Firebase 초기화/인증 실패 시 자동 비활성(enabled=false) → 호출측은 목업 랭킹으로 폴백한다.
@@ -75,26 +76,38 @@ class RankingService {
 
   /// 최고 점수 제출(본인 문서). best는 단조 증가만 의미 있음(규칙이 강제).
   /// [seasonBest]가 0보다 크면 현재 시즌 문서에도 함께 기록한다.
-  Future<void> submitScore(int best, String name, {int seasonBest = 0}) async {
+  ///
+  /// 저장 내용은 그대로이고(#153: 호출 조건만 웹에서 줄임), 모든 쓰기가 서버에
+  /// 반영됐는지를 돌려준다. 웹은 true일 때만 "제출 완료"로 기록해 다음 실행에서
+  /// 놓친 제출을 1회 복구한다.
+  Future<bool> submitScore(int best, String name, {int seasonBest = 0}) async {
     final id = uid;
-    if (id == null) return;
+    if (id == null) return false;
     final clean = name.length > 16 ? name.substring(0, 16) : name;
     final fs = FirebaseFirestore.instance;
+    var ok = true;
     try {
+      _cache.stats.writes++;
       await fs.collection('scores').doc(id).set({
         'name': clean,
         'best': best,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-    } catch (_) {}
-    if (seasonBest <= 0) return;
+    } catch (_) {
+      ok = false;
+    }
+    if (seasonBest <= 0) return ok;
     try {
+      _cache.stats.writes++;
       await _seasonScores().doc(id).set({
         'name': clean,
         'best': seasonBest,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-    } catch (_) {}
+    } catch (_) {
+      ok = false;
+    }
+    return ok;
   }
 
   CollectionReference<Map<String, dynamic>> _seasonScores() =>
@@ -103,47 +116,40 @@ class RankingService {
           .doc(seasonId)
           .collection('scores');
 
-  /// 전체(명예의 전당) 랭킹 — 상위 100 + 내 순위.
-  Future<Map<String, dynamic>?> getLeaderboard(int myBest) =>
-      _leaderboard(FirebaseFirestore.instance.collection('scores'), myBest);
+  /// 랭킹 조회 캐시(#153). 첫 조회 20개·더 보기 50개, 보드별 TTL 캐시.
+  final LeaderboardCache _cache =
+      LeaderboardCache(source: FirestoreLeaderboardSource());
+
+  /// 검증용 호출 카운터(디버그 로그에 함께 찍힌다).
+  LbStats get rankStats => _cache.stats;
+
+  /// 전체(명예의 전당) 랭킹 — 상위 20(더 보기 50) + 내 순위.
+  /// [more]: 상위 50까지, [force]: 새로고침(마지막 조회 5분 안이면 캐시 + 'cooldown').
+  Future<Map<String, dynamic>?> getLeaderboard(int myBest,
+      {bool more = false, bool force = false, String? name}) async {
+    if (!enabled) return null;
+    return _cache.get('all',
+        uid: uid, myBest: myBest, myName: name, more: more, force: force);
+  }
 
   /// 현재 시즌 랭킹. 시즌 메타(번호·종료시각)를 함께 실어 보낸다.
-  Future<Map<String, dynamic>?> getSeasonLeaderboard(int mySeasonBest) async {
-    final board = await _leaderboard(_seasonScores(), mySeasonBest);
-    if (board == null) return null;
+  Future<Map<String, dynamic>?> getSeasonLeaderboard(int mySeasonBest,
+      {bool more = false, bool force = false, String? name}) async {
+    if (!enabled) return null;
+    final sid = seasonId;
+    await _cache.dropOtherSeasons(sid); // 시즌이 바뀌면 지난 시즌 캐시 폐기
+    final board = await _cache.get(sid,
+        uid: uid, myBest: mySeasonBest, myName: name, more: more, force: force);
     return {
       ...board,
-      'seasonId': seasonId,
+      'seasonId': sid,
       'seasonIndex': seasonIndex,
       'endsAt': seasonEnd.millisecondsSinceEpoch,
     };
   }
 
-  /// 상위 100 + 내 순위. 반환값은 JS로 그대로 직렬화되어 랭킹 UI가 렌더한다.
-  Future<Map<String, dynamic>?> _leaderboard(
-      Query<Map<String, dynamic>> col, int myBest) async {
-    if (!enabled) return null;
-    final id = uid;
-    try {
-      final snap =
-          await col.orderBy('best', descending: true).limit(100).get();
-      final top = snap.docs
-          .map((d) => {
-                'name': (d.data()['name'] ?? '???').toString(),
-                'best': (d.data()['best'] ?? 0),
-                'me': d.id == id,
-              })
-          .toList();
-      int myRank = 0;
-      try {
-        final agg = await col.where('best', isGreaterThan: myBest).count().get();
-        myRank = (agg.count ?? 0) + 1;
-      } catch (_) {}
-      return {'top': top, 'myRank': myRank, 'myBest': myBest};
-    } catch (_) {
-      return null;
-    }
-  }
+  /// 계정이 바뀌거나 지워지면 랭킹 캐시(내 순위·닉네임 포함)를 모두 지운다.
+  Future<void> clearRankingCache() => _cache.clearAll();
 
   // ───────────────────────── 클라우드 세이브 ─────────────────────────
   // 웹의 SAVE 객체(localStorage) 전체를 users/{uid}.save 에 백업.
@@ -295,6 +301,7 @@ class RankingService {
       } else {
         await auth.signInWithCredential(await _googleCredential());
       }
+      await clearRankingCache();
       return _ok(switched: true);
     } on FirebaseAuthException catch (e) {
       await _recover();
@@ -317,6 +324,7 @@ class RankingService {
         await GoogleSignIn.instance.signOut();
       } catch (_) {}
       await FirebaseAuth.instance.signOut();
+      await clearRankingCache();
       await _ensureSignedIn();
       return _ok();
     } on FirebaseAuthException catch (e) {
@@ -376,7 +384,9 @@ class RankingService {
     } catch (_) {
       return _fail('unknown');
     }
-    // 4) 새 익명 로그인(실패해도 삭제는 끝났다)
+    // 4) 이 기기의 랭킹 캐시(내 닉네임·점수 행 포함)도 지운다.
+    await clearRankingCache();
+    // 5) 새 익명 로그인(실패해도 삭제는 끝났다)
     await _recover();
     return _ok();
   }
@@ -445,5 +455,39 @@ class RankingService {
       default:
         return 'google-${code.name}';
     }
+  }
+}
+
+/// Firestore 구현. [board]: `'all'` → `scores`, `'S{n}'` → `seasons/S{n}/scores`.
+class FirestoreLeaderboardSource implements LeaderboardSource {
+  Query<Map<String, dynamic>> _col(String board) {
+    final fs = FirebaseFirestore.instance;
+    return board == 'all'
+        ? fs.collection('scores')
+        : fs.collection('seasons').doc(board).collection('scores');
+  }
+
+  @override
+  Future<List<LbEntry>> top(String board, int limit) async {
+    // 서버에서만 읽는다. 기본(serverAndCache)은 오프라인일 때 로컬 Firestore 캐시의
+    // 일부·빈 결과를 오류 없이 돌려줘서, 그 결과가 "갱신됨"으로 캐시되는 것을 막는다.
+    final snap = await _col(board)
+        .orderBy('best', descending: true)
+        .limit(limit)
+        .get(const GetOptions(source: Source.server));
+    return snap.docs
+        .map((d) => LbEntry(
+              d.id,
+              (d.data()['name'] ?? '???').toString(),
+              (d.data()['best'] as num?)?.toInt() ?? 0,
+            ))
+        .toList();
+  }
+
+  @override
+  Future<int> countAbove(String board, int score) async {
+    final agg =
+        await _col(board).where('best', isGreaterThan: score).count().get();
+    return agg.count ?? 0;
   }
 }
