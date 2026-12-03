@@ -1,4 +1,5 @@
 import 'package:firebase_remote_config/firebase_remote_config.dart';
+import 'package:flutter/foundation.dart';
 
 /// Firebase Remote Config — 앱 업데이트 없이 밸런스·광고 빈도·이벤트를 조정한다.
 ///
@@ -27,7 +28,9 @@ class RemoteConfigService {
     'first_runs_no_ads': [0, 50],
     'danger_max': [0.0, 0.8],
     'rage_combo': [2, 30],
-    'coin_mult': [0.5, 10.0],
+    // #154 경제 보호: 이벤트 배율은 ±25%까지만. 콘솔에 10을 넣어도 1.25로 잘린다.
+    // ⚠️ index.html의 COIN_MULT_MIN/MAX와 같은 값이어야 한다.
+    'coin_mult': [0.75, 1.25],
     'season_goal': [10, 100000],
   };
 
@@ -70,6 +73,14 @@ class RemoteConfigService {
     final clamped = value.clamp(b[0], b[1]);
     return _defaults[key] is int ? clamped.round() : clamped.toDouble();
   }
+
+  /// [_clamp]를 테스트에서 직접 검증하기 위한 통로(#154).
+  @visibleForTesting
+  static dynamic clampForTest(String key, dynamic value) => _clamp(key, value);
+
+  /// 기본값 조회(테스트용) — 원격 값이 없거나 초기화 실패 시 쓰이는 값.
+  @visibleForTesting
+  static dynamic defaultForTest(String key) => _defaults[key];
 
   int _int(String k) => (_values[k] as num).round();
   double _double(String k) => (_values[k] as num).toDouble();

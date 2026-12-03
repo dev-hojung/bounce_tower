@@ -111,6 +111,9 @@
   .skin .st.eq { color: #4dffa0; }
   .skin .st.buy { color: #ffd84d; }
   .skin .st.lock { color: #ff6b6b; }
+  .skin.master { border-color: rgba(255,216,77,.45); background: linear-gradient(180deg, rgba(255,216,77,.12), rgba(255,255,255,.04)); }
+  .skin.master.equipped { border-color: #4dffa0; }
+  .skin .mb { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #1a1205; background: #ffd84d; border-radius: 6px; padding: 1px 6px; margin-bottom: 6px; }
   /* 소모품 설명: 색 지정이 없어 기본 검정(어두운 카드 위)으로 보이던 문제 수정 (#56) */
   .skin .pct { color: #b8b8d0; line-height: 1.35; }
 
@@ -449,6 +452,13 @@ const RC = {
   firstRunsNoAds: 3,        // 첫 N판은 전면광고 없음 (첫인상 보호, 심화설계 4.3)
   interstitialEveryRuns: 3, // 그 이후 M판마다 1회
 };
+// #154 코인 이벤트 배율 안전 범위. ⚠️ lib/remote_config.dart의 _bounds['coin_mult']와 같은 값.
+// 숫자가 아니면(누락·문자열·NaN) 1.0, 범위 밖이면 끝값으로 자른다(Dart _clamp와 같은 방식).
+const COIN_MULT_MIN = 0.75, COIN_MULT_MAX = 1.25;
+function clampCoinMult(v) {
+  if (typeof v !== 'number' || !isFinite(v)) return 1.0;
+  return Math.min(COIN_MULT_MAX, Math.max(COIN_MULT_MIN, v));
+}
 
 // ---- 시즌 (2주 단위) ----
 // ⚠️ lib/ranking.dart의 seasonEpoch/seasonDays와 **같은 값**이어야 한다.
@@ -474,6 +484,8 @@ const SKINS = [
   { id: 'violet',  name: L('Violet', '바이올렛'), price: 160, color: 0x7c5cff, emissive: 0x2a1a55 },
   { id: 'shadow',  name: L('Shadow', '섀도우'), price: 300, color: 0x1a1a2e, emissive: 0x000000 },
   { id: 'rainbow', name: L('Rainbow', '레인보우'), price: 600, color: 0xffffff, emissive: 0x222222, rainbow: true },
+  // #154 MASTER(최종 수집 목표) — 기존 가격은 그대로 두고 맨 끝에 추가. 새 이미지 없이 발광 세기만 천천히 오르내림.
+  { id: 'm_solar', name: L('Solar Flare', '솔라 플레어'), price: 1000, color: 0xff8a1f, emissive: 0x5a2a05, master: true, pulse: true },
 ];
 
 // ---- 시즌 한정 스킨 ----  시즌마다 1종만 로테이션 노출.
@@ -494,6 +506,8 @@ const TRAILS = [
   { id: 'flame',    name: L('Flame', '불꽃'),   price: 120, color: 0xff6a2b, width: 0.72, life: 0.42, opacity: 0.85 },
   { id: 'neon',     name: L('Neon', '네온'),   price: 180, color: 0x35f0ff, width: 0.6,  life: 0.62, opacity: 0.8 },
   { id: 'rainbowT', name: L('Rainbow', '무지개'), price: 250, color: null,     width: 0.6,  life: 0.62, opacity: 0.8, rainbow: true },
+  // #154 MASTER — 가장 굵고 진하며, 두 색(color↔color2) 사이를 천천히(2.4초 주기) 오간다.
+  { id: 'm_comet',  name: L('Comet', '혜성'),   price: 1200, color: 0x7fe3ff, color2: 0xff9ef0, width: 0.95, life: 0.62, opacity: 0.95, master: true, comet: true },
 ];
 
 // ---- 배경 테마 (하늘 그라데이션 + 오로라 조명색) ----
@@ -503,7 +517,14 @@ const THEMES = [
   { id: 'abyss',  name: L('Abyss', '심해'),       price: 150, top: 0x1a6fa8, mid: 0x0a2a55, bot: 0x01030a, l1: 0x2fa8ff, l2: 0x1f4f9c },
   { id: 'cyber',  name: L('Cyberpunk', '사이버펑크'), price: 220, top: 0xff2bd0, mid: 0x2a1a6e, bot: 0x05030f, l1: 0xff2bd0, l2: 0x2fffc0 },
   { id: 'sakura', name: L('Sakura', '벚꽃'),       price: 220, top: 0xffb7d5, mid: 0x7a4a8e, bot: 0x140a1a, l1: 0xffaad0, l2: 0xc08cff },
+  // #154 MASTER — 오로라 조명 2개의 색이 서로 천천히(12초 주기) 맞바뀐다.
+  { id: 'm_eclipse', name: L('Eclipse', '일식'), price: 1500, top: 0xffb347, mid: 0x2a0f3e, bot: 0x000000, l1: 0xffb347, l2: 0x6b4dff, master: true, shift: true },
 ];
+
+// ---- #154 MASTER 효과 주기(ms) — 광과민성 배려: 공 1초·배경 8초 이상, 초당 3회 미만 ----
+const MASTER_PULSE_MS = 1600, MASTER_COMET_MS = 2400, MASTER_SHIFT_MS = 12000;
+// 0→1→0 을 부드럽게 오가는 값(사인). 깜빡임이 아니라 연속 변화.
+function wave01(now, period) { return 0.5 - 0.5 * Math.cos((now % period) / period * Math.PI * 2); }
 
 // ---- 소모품 ----
 const CONSUMABLES = [
@@ -556,6 +577,186 @@ function freshWeekly() {
     { type: 'coins', target: pick([300, 500, 800]), reward: 100, claimed: false },
   ];
 }
+// #154-LEDGER-BEGIN
+// ───────────── 코인 원장 (기기별 누적 획득·사용, PN-counter) ─────────────
+// 예전에는 클라우드 병합 때 잔액을 max로 합쳐서, 오프라인·첫 동기화 전에 구매하면
+// 이미 쓴 코인이 클라우드 값으로 되살아났다. 이제 잔액은 저장하지 않고 계산한다.
+//   coinLedger.earned[기기ID] = 그 기기에서 누적 획득한 코인 (줄지 않음)
+//   coinLedger.spent[기기ID]  = 그 기기에서 누적 사용한 코인 (줄지 않음)
+//   잔액 = Σearned − Σspent
+// 키마다 max로 병합하면 같은 기기 값은 큰 쪽(=최신)만 남고, 다른 기기 값은 모두 더해진다.
+// → 오프라인 구매·동시 기기 구매 모두 사용분이 빠지지 않는다(코인 복구·중복 구매 불가).
+// 구 버전 데이터(원장 없음)는 기존 잔액을 공용 키 'legacy'로 옮긴다. 'legacy'끼리는 max 병합이라
+// 여러 기기가 동시에 이관해도 두 배가 되지 않는다.
+// SAVE.coins는 화면 표시·구 버전 앱 호환용 파생값이다. 직접 더하거나 빼지 말고 addCoins/spendCoins를 쓴다.
+const LEDGER_LEGACY = 'legacy';
+function _ledgerNum(v) { v = +v; return (isFinite(v) && v > 0) ? Math.floor(v) : 0; }
+function _ledgerClean(m) {
+  const out = {};
+  if (m && typeof m === 'object' && !Array.isArray(m)) for (const k in m) {
+    if (!Object.prototype.hasOwnProperty.call(m, k) || k === '__proto__') continue;
+    const v = _ledgerNum(m[k]); if (v > 0) out[k] = v;
+  }
+  return out;
+}
+function _ledgerSum(m) { let t = 0; for (const k in m) t += m[k]; return t; }
+function _ledgerMaxMerge(a, b) {
+  const out = Object.assign({}, a);
+  for (const k in b) if (!(k in out) || b[k] > out[k]) out[k] = b[k];
+  return out;
+}
+function ledgerRecalc(s) {
+  const e = _ledgerSum(s.coinLedger.earned), sp = _ledgerSum(s.coinLedger.spent);
+  s.coins = Math.max(0, e - sp);
+  s.coinCheck = { c: s.coins, e: e, s: sp };   // 구 버전 앱 변경 감지용 도장(아래 _ledgerAbsorbOld)
+  return s.coins;
+}
+// #154 QA 2차 — 구 버전 앱 혼용 호환.
+// 원장을 아는 앱은 잔액(coins)과 도장(coinCheck.c)을 항상 같은 값으로 함께 쓴다. 구 버전 앱은 원장·도장을
+// 모르고 coins만 고친다(클라우드는 merge 저장이라 원장·도장 필드는 그대로 남음). 그래서
+//   coins ≠ coinCheck.c  ⇔  구 버전 앱이 그 도장 이후 coins를 바꿨다.
+// 차이(coins − coinCheck.c)를 원장에 '구 버전 변동' 항목으로 넣는다. 키는 도장 값으로 정해서
+// 같은 스냅샷을 여러 기기가 여러 번 병합해도 한 번만 반영된다(max 병합 = 멱등).
+// 같은 도장에 대해 더 진행된 구 버전 값이 오면 큰 쪽(=누적 변동)이 남는다.
+// 도장이 없으면(구 버전 데이터, 원장 도입 이전 문서) 판단하지 않는다 → 기존 legacy 이관 경로가 처리.
+function _ledgerStamp(src) {
+  const k = src && src.coinCheck;
+  if (!k || typeof k !== 'object' || Array.isArray(k)) return null;
+  const c = +k.c, e = +k.e, sp = +k.s;
+  if (![c, e, sp].every(v => isFinite(v) && v >= 0)) return null;
+  return { c: Math.floor(c), e: Math.floor(e), s: Math.floor(sp) };
+}
+function _ledgerAbsorbOld(ledger, src) {
+  const st = _ledgerStamp(src); if (!st) return 0;
+  const x = +(src && src.coins); if (!isFinite(x) || x < 0) return 0;
+  const d = Math.floor(x) - st.c; if (!d) return 0;
+  const key = 'o' + st.c + '_' + st.e + '_' + st.s;
+  const side = d > 0 ? ledger.earned : ledger.spent, v = Math.abs(d);
+  if (!(side[key] >= v)) side[key] = v;
+  return d;
+}
+// 저장 데이터에 원장을 보장한다(없으면 기존 잔액을 legacy로 이관). load()에서 호출.
+function ledgerInit(s) {
+  const l = s.coinLedger;
+  if (!l || typeof l !== 'object') {
+    s.coinLedger = { earned: {}, spent: {} };
+    const base = _ledgerNum(s.coins);
+    if (base > 0) s.coinLedger.earned[LEDGER_LEGACY] = base;
+  } else {
+    s.coinLedger = { earned: _ledgerClean(l.earned), spent: _ledgerClean(l.spent) };
+    _ledgerAbsorbOld(s.coinLedger, s);   // 이 기기에서 구 버전으로 되돌려 쓴 동안의 변동
+  }
+  return ledgerRecalc(s);
+}
+function ledgerAdd(s, dev, n) {
+  n = _ledgerNum(n); if (!n) return s.coins;
+  s.coinLedger.earned[dev] = (s.coinLedger.earned[dev] || 0) + n;
+  return ledgerRecalc(s);
+}
+// 잔액이 모자라면 아무것도 바꾸지 않고 false.
+function ledgerSpend(s, dev, n) {
+  n = _ledgerNum(n);
+  if (!n || ledgerRecalc(s) < n) return false;
+  s.coinLedger.spent[dev] = (s.coinLedger.spent[dev] || 0) + n;
+  ledgerRecalc(s);
+  return true;
+}
+// 클라우드 세이브 c의 원장을 s에 병합. 원장이 없는 구 버전 클라우드는 c.coins를 legacy로 본다.
+function ledgerMerge(s, c) {
+  let cl = c && c.coinLedger;
+  if (cl && typeof cl === 'object') {
+    cl = { earned: _ledgerClean(cl.earned), spent: _ledgerClean(cl.spent) };
+    _ledgerAbsorbOld(cl, c);   // 다른 기기의 구 버전 앱이 클라우드 coins만 고친 변동
+  } else { cl = { earned: {}, spent: {} }; const b = _ledgerNum(c && c.coins); if (b > 0) cl.earned[LEDGER_LEGACY] = b; }
+  s.coinLedger.earned = _ledgerMaxMerge(s.coinLedger.earned, cl.earned);
+  s.coinLedger.spent = _ledgerMaxMerge(s.coinLedger.spent, cl.spent);
+  return ledgerRecalc(s);
+}
+
+// #155 소모품 원장 — 코인 원장과 같은 구조(기기별 누적 획득 earned·사용 spent)를 아이템마다 둔다.
+//   itemLedger[아이템] = { earned: {기기ID: n}, spent: {기기ID: n} }, 개수 = Σearned − Σspent
+// 예전에는 items.revive/shield를 max로 병합해서 쓴 소모품이 되살아났고, boosterRuns는 동기화되지 않아
+// 재설치하면 산 부스터가 사라졌다. SAVE.items.revive/shield와 SAVE.boosterRuns는 이제 파생값이다.
+// 'booster' 단위는 판수(boosterRuns와 같음). 직접 더하거나 빼지 말고 addItem/useItem을 쓴다.
+const ITEM_KEYS = ['revive', 'shield', 'booster'];
+const BOOSTER_PACK_RUNS = 3;          // 부스터 1개 = 3판 (상점·출석 4일차 공통)
+// 구 버전 출석 4일차 보상은 items.booster에만 쌓이고 실제로는 쓰이지 않았다(버그).
+// 이관할 때 1개당 3판으로 바꿔 준다. (대표 확인 필요 — 거절 시 0으로 두면 그 보상은 버려진다)
+const LEGACY_BOOSTER_ITEM_RUNS = 3;
+// 구 버전 데이터(itemLedger 없음)의 개수 → legacy 값
+function _itemLegacy(src) {
+  const it = (src && src.items && typeof src.items === 'object') ? src.items : {};
+  return {
+    revive: _ledgerNum(it.revive),
+    shield: _ledgerNum(it.shield),
+    booster: _ledgerNum(src && src.boosterRuns) + LEGACY_BOOSTER_ITEM_RUNS * _ledgerNum(it.booster),
+  };
+}
+// src.itemLedger가 있으면 정리해서, 없으면 구 버전 개수를 legacy로 옮겨서 새 원장을 돌려준다(src는 바꾸지 않음).
+function itemLedgerFrom(src) {
+  const l = src && src.itemLedger;
+  const ok = !!(l && typeof l === 'object' && !Array.isArray(l));
+  const leg = ok ? null : _itemLegacy(src);
+  const out = {};
+  for (const k of ITEM_KEYS) {
+    const e = ok && l[k] && typeof l[k] === 'object' ? l[k] : null;
+    out[k] = { earned: _ledgerClean(e && e.earned), spent: _ledgerClean(e && e.spent) };
+    if (leg && leg[k] > 0) out[k].earned[LEDGER_LEGACY] = leg[k];
+  }
+  return out;
+}
+function itemRaw(s, k) { const e = s.itemLedger[k]; return _ledgerSum(e.earned) - _ledgerSum(e.spent); }
+function itemRecalc(s) {
+  if (!s.items || typeof s.items !== 'object') s.items = {};
+  s.items.revive = Math.max(0, itemRaw(s, 'revive'));
+  s.items.shield = Math.max(0, itemRaw(s, 'shield'));
+  s.items.booster = 0;   // 구 버전 필드. 이관 뒤에는 쓰지 않는다(구 버전 앱이 읽어도 0)
+  s.boosterRuns = Math.max(0, itemRaw(s, 'booster'));
+}
+// 저장 데이터에 소모품 원장을 보장한다(없으면 구 버전 개수를 legacy로 이관). load()에서 호출.
+function itemLedgerInit(s) { s.itemLedger = itemLedgerFrom(s); itemRecalc(s); }
+function itemAdd(s, dev, k, n) {
+  n = _ledgerNum(n); if (!n || ITEM_KEYS.indexOf(k) < 0) return false;
+  const e = s.itemLedger[k].earned; e[dev] = (e[dev] || 0) + n;
+  itemRecalc(s); return true;
+}
+// 1개(부스터는 1판) 사용. 남은 개수가 없으면 아무것도 바꾸지 않고 false.
+function itemUse(s, dev, k) {
+  if (ITEM_KEYS.indexOf(k) < 0 || itemRaw(s, k) < 1) return false;
+  const sp = s.itemLedger[k].spent; sp[dev] = (sp[dev] || 0) + 1;
+  itemRecalc(s); return true;
+}
+// 클라우드 c의 소모품 원장을 s에 병합. 원장이 없는 구 버전 클라우드는 c.items·c.boosterRuns를 legacy로 본다.
+// 원장이 있으면 c.items·c.boosterRuns(파생값)는 무시한다.
+function itemLedgerMerge(s, c) {
+  const cl = itemLedgerFrom(c);
+  for (const k of ITEM_KEYS) {
+    s.itemLedger[k].earned = _ledgerMaxMerge(s.itemLedger[k].earned, cl[k].earned);
+    s.itemLedger[k].spent = _ledgerMaxMerge(s.itemLedger[k].spent, cl[k].spent);
+  }
+  itemRecalc(s);
+}
+// #154-LEDGER-END
+
+// 기기 ID — SAVE(클라우드로 올라감)가 아니라 별도 로컬 키에 둔다. 앱 데이터를 지우면 새 ID가 생기고,
+// 예전 ID의 기록은 클라우드 원장에 남아 그대로 합산된다.
+const DEVICE_ID_KEY = 'bt_device_id';
+let _deviceId = null;
+function deviceId() {
+  if (_deviceId) return _deviceId;
+  try { _deviceId = localStorage.getItem(DEVICE_ID_KEY); } catch (e) {}
+  if (!_deviceId || !/^d[a-z0-9]{6,24}$/.test(_deviceId)) {
+    _deviceId = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    try { localStorage.setItem(DEVICE_ID_KEY, _deviceId); } catch (e) {}
+  }
+  return _deviceId;
+}
+function addCoins(n) { return ledgerAdd(SAVE, deviceId(), n); }
+function spendCoins(n) { return ledgerSpend(SAVE, deviceId(), n); }
+// #155 소모품: 지급(부스터는 판수)·1개 사용. useItem은 남은 개수가 없으면 false.
+function addItem(k, n) { return itemAdd(SAVE, deviceId(), k, n); }
+function useItem(k) { return itemUse(SAVE, deviceId(), k); }
+
 let SAVE = load();
 function load() {
   let s = {};
@@ -588,6 +789,8 @@ function load() {
   // 시즌 최고점 — 시즌이 바뀌면 자동 리셋.
   // 획득한 시즌 스킨은 ownedSkins에 남으므로 영구 보유된다.
   if (!s.season || s.season.id !== seasonId()) s.season = { id: seasonId(), best: 0 };
+  ledgerInit(s);   // #154 코인 원장 보장(구 버전 잔액 → legacy 이관) 후 잔액 재계산
+  itemLedgerInit(s);   // #155 소모품 원장 보장(구 버전 개수·boosterRuns → legacy 이관) 후 개수 재계산
   return s;
 }
 function save() { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); cloudPushDebounced(); }
@@ -605,21 +808,19 @@ function cloudPushDebounced() {
     try { window.flutter_inappwebview.callHandler('cloudSave', SAVE); } catch (e) {}
   }, 2500);
 }
+// #155 구매 직후 즉시 백업(#154에서 넣은 함수)은 없앴다. 코인·소모품 원장 덕분에 백업 전에 앱이 꺼져도
+// 쓴 코인·아이템이 되살아나지 않으므로, 구매도 일반 저장처럼 디바운스 1회만 쓴다(#153 쓰기 축소).
 function _maxNum(a, b) { a = +a || 0; b = +b || 0; return a > b ? a : b; }
 function _unionArr(a, b) { return [...new Set([...(a || []), ...(b || [])])]; }
 function mergeCloud(c) {
   if (!c || typeof c !== 'object') return;
-  SAVE.coins = _maxNum(SAVE.coins, c.coins);
+  ledgerMerge(SAVE, c);   // #154 잔액 max 병합 폐지 — 기기별 누적 원장 병합 후 잔액 재계산
   SAVE.best = _maxNum(SAVE.best, c.best);
   SAVE.ownedSkins = _unionArr(SAVE.ownedSkins, c.ownedSkins);
   SAVE.ownedTrails = _unionArr(SAVE.ownedTrails, c.ownedTrails);
   SAVE.ownedThemes = _unionArr(SAVE.ownedThemes, c.ownedThemes);
   if (c.nickSet && c.nickname) { SAVE.nickname = c.nickname; SAVE.nickSet = true; }
-  if (c.items) {
-    SAVE.items.revive = _maxNum(SAVE.items.revive, c.items.revive);
-    SAVE.items.booster = _maxNum(SAVE.items.booster, c.items.booster);
-    SAVE.items.shield = _maxNum(SAVE.items.shield, c.items.shield);
-  }
+  itemLedgerMerge(SAVE, c);   // #155 소모품 개수 max 병합 폐지 — 원장 병합(boosterRuns 포함)
   SAVE.adFree = SAVE.adFree || !!c.adFree;
   if (c.stats) { for (const k in c.stats) SAVE.stats[k] = _maxNum(SAVE.stats[k], c.stats[k]); }
   if (c.achvClaimed) { for (const k in c.achvClaimed) if (c.achvClaimed[k]) SAVE.achvClaimed[k] = true; }
@@ -627,7 +828,7 @@ function mergeCloud(c) {
   if (c.season && c.season.id === SAVE.season.id) {
     SAVE.season.best = _maxNum(SAVE.season.best, c.season.best);
   }
-  // daily/missions/weekly/boosterRuns/equipped는 시간·세션 의존 → 로컬 유지
+  // daily/missions/weekly/equipped는 시간·세션 의존 → 로컬 유지 (boosterRuns는 #155부터 원장으로 동기화)
 }
 
 // ───────────── Remote Config (네이티브 주입) ─────────────
@@ -640,6 +841,7 @@ async function applyRemoteConfig() {
     try { c = await window.flutter_inappwebview.callHandler('getRemoteConfig'); } catch (e) {}
     if (c) {
       Object.assign(RC, c);
+      RC.coinMult = clampCoinMult(c.coinMult);   // #154 Dart 쪽 clamp와 이중 방어
       P.dangerMax = RC.dangerMax;
       RAGE_COMBO = RC.rageCombo;
       // 튜닝 패널 슬라이더도 원격 값에 맞춰 재동기화(개발용 패널이 거짓말하지 않게)
@@ -752,12 +954,14 @@ for (let i = 0; i < TRAILN; i++) {
   m.visible = false; scene.add(m); trail.push({ mesh: m, life: 0, max: 0.4 });
 }
 let tHead = 0, tAcc = 0;
+const _mxB = new THREE.Color();   // #154 MASTER 색 보간용(매 프레임 new 하지 않음)
 function emitTrail(dt) {
   tAcc += dt; if (tAcc < 0.016) return; tAcc = 0;
   const tr = currentTrail();
   const t = trail[tHead]; tHead = (tHead + 1) % TRAILN;
   t.mesh.visible = true; t.mesh.position.copy(ball.position);
-  if (tr.rainbow)        t.mesh.material.color.setHSL((performance.now() * 0.0004) % 1, 0.85, 0.6);
+  if (tr.comet)          t.mesh.material.color.setHex(tr.color).lerp(_mxB.setHex(tr.color2), wave01(performance.now(), MASTER_COMET_MS));
+  else if (tr.rainbow)   t.mesh.material.color.setHSL((performance.now() * 0.0004) % 1, 0.85, 0.6);
   else if (tr.color != null) t.mesh.material.color.setHex(tr.color);
   else                   t.mesh.material.color.copy(ball.material.color);
   t.baseScale = tr.width / 0.62;     // 기본 굵기 대비 배율
@@ -922,8 +1126,8 @@ function startGame() {
   runMaxCombo = 0; runDepth = 0; reviveUsed = false; coinMult = 1; committed = false;
   runBonusCoins = 0; lastCheckpoint = 0;
   shieldReady = SAVE.items.shield > 0;           // 이번 판 시작 보호막 준비
-  runBooster = SAVE.boosterRuns > 0;             // 이번 판 코인 부스터 적용 여부
-  if (runBooster) { SAVE.boosterRuns--; save(); }
+  runBooster = useItem('booster');               // 이번 판 코인 부스터 적용 여부(남아 있으면 1판 차감)
+  if (runBooster) save();
   started = false; setRage(false);
   state = 'playing';
   showScreen(null);
@@ -1074,8 +1278,10 @@ function gameOver() {
 function commitRun() {
   if (committed) return; committed = true;
   const earned = earnedCoins(coinMult);   // 광고 2배 · 부스터 · 이벤트 배율 포함
-  SAVE.coins += earned;
+  addCoins(earned);
   if (earned > 0) SFX.coin();
+  // #154 경제 측정: 판별 실지급액(2배·부스터·배율 반영)과 지급 후 잔액. 숫자만(개인정보 없음).
+  logEv('run_coins', { earned: earned, ad_double: coinMult === 2 ? 1 : 0, booster: runBooster ? 1 : 0, balance: SAVE.coins });
   // #153 쓰기 축소: 전체·시즌 최고점 중 하나라도 오른 판에서만 랭킹에 제출한다.
   // (갱신 전 값과 비교해야 하므로 SAVE를 바꾸기 전에 판정)
   const improved = score > SAVE.best || score > SAVE.season.best;
@@ -1117,8 +1323,8 @@ function revive() {
   }, 'revive');
 }
 function reviveWithItem() {
-  if ((SAVE.items.revive || 0) <= 0) return;
-  SAVE.items.revive--; save(); reviveUsed = true;
+  if (!useItem('revive')) return;
+  save(); reviveUsed = true;
   lives = 1; renderLives(); hitInvuln = 2.0;
   vy = P.bounce; ball.visible = true;
   state = 'playing'; showScreen(null);
@@ -1195,8 +1401,8 @@ function physics(dt) {
         updateHUD();
       } else if (slot === 'danger') {
         if (hitInvuln > 0) { r.passed = true; onPass(); }
-        else if (shieldReady && SAVE.items.shield > 0) {   // 시작 보호막: 첫 피격 무효
-          SAVE.items.shield--; shieldReady = false; save();
+        else if (shieldReady && useItem('shield')) {   // 시작 보호막: 첫 피격 무효
+          shieldReady = false; save();
           breakSlot(r, j.idx); r.passed = true; onPass();
           hitInvuln = HIT_INVULN; squash = 0.18; shakeAmt = 0.4;
           SFX.bounce(); toast(L('🛡️ Shield blocked the hit!', '🛡️ 보호막이 막았다!')); updateHUD();
@@ -1260,6 +1466,16 @@ function animate(now) {
 
   if (rageLeft > 0) point.intensity = 2.0 * (1 + Math.sin(now * 0.02) * 0.15);
   else if (currentSkin().rainbow) ball.material.color.setHSL((now * 0.0002) % 1, 0.85, 0.6);
+  // #154 MASTER 공: 발광 세기 0.3(기본)~0.75를 1.6초 주기로 오르내림. RAGE 중에는 위 분기가 우선(멈춤).
+  // 장착 해제·RAGE 종료 시 setRage(false)가 세기를 0.3으로 되돌린다.
+  else if (currentSkin().pulse) ball.material.emissiveIntensity = 0.3 + 0.45 * wave01(now, MASTER_PULSE_MS);
+  // #154 MASTER 배경: 오로라 조명 두 색이 12초 주기로 맞바뀜. 다른 테마로 바꾸면 applyTheme()가 원래 색으로 되돌린다.
+  const th = currentTheme();
+  if (th.shift) {
+    const k = wave01(now, MASTER_SHIFT_MS);
+    auroraL1.color.setHex(th.l1).lerp(_mxB.setHex(th.l2), k);
+    auroraL2.color.setHex(th.l2).lerp(_mxB.setHex(th.l1), k);
+  }
 
   ball.visible = !(state === 'playing' && hitInvuln > 0 && Math.floor(now / 70) % 2 === 0);
   updateAim();
@@ -1350,10 +1566,15 @@ function refreshMeta() {
 
 // ----- 상점 -----
 let shopCat = 'skin';
-function priceTag(price) {
-  return SAVE.coins >= price ? '<div class="st buy">🪙 ' + price + '</div>'
-                            : '<div class="st lock">🔒 ' + price + '</div>';
+function priceTag(price, master) {
+  if (SAVE.coins >= price) return '<div class="st buy">🪙 ' + price + '</div>';
+  // #154 MASTER는 목표가 크므로 진행 정도(보유/가격)를 보여준다. 기존 항목 표시는 그대로.
+  return master ? '<div class="st lock">🔒 ' + SAVE.coins + '/' + price + '</div>'
+                : '<div class="st lock">🔒 ' + price + '</div>';
 }
+// #154 MASTER 카드 꾸밈: 클래스와 상단 배지
+function masterCls(x) { return x.master ? ' master' : ''; }
+function masterBadge(x) { return x.master ? '<div class="mb">' + L('MASTER', '마스터') + '</div>' : ''; }
 function stEquipped() { return '<div class="st eq">' + L('Equipped', '장착 중') + '</div>'; }
 function stEquip() { return '<div class="st own">' + L('Equip', '장착하기') + '</div>'; }
 // '공' 탭 목록 = 기본 스킨 + 이번 시즌 한정 스킨 + 이미 획득한 지난 시즌 스킨.
@@ -1372,37 +1593,40 @@ function renderShop() {
 function skinCard(sk) {
   const owned = SAVE.ownedSkins.includes(sk.id), eq = SAVE.equipped === sk.id;
   const card = document.createElement('div');
-  card.className = 'skin' + (eq ? ' equipped' : '');
+  card.className = 'skin' + masterCls(sk) + (eq ? ' equipped' : '');
   const st = eq ? stEquipped()
            : owned ? stEquip()
            // 시즌 스킨은 구매 불가 → 가격 대신 시즌 최고점 진행도를 보여준다
            : sk.season ? '<div class="st lock">🏅 ' + Math.min(SAVE.season.best, RC.seasonGoal) + '/' + RC.seasonGoal + '</div>'
-           : priceTag(sk.price);
-  const grad = sk.rainbow ? 'background:conic-gradient(red,orange,yellow,lime,cyan,blue,violet,red)' : 'background:' + hexStr(sk.color);
-  card.innerHTML = '<div class="ball" style="' + grad + '"></div><div class="nm">' + (sk.season ? '🏅 ' : '') + sk.name + '</div>' + st;
+           : priceTag(sk.price, sk.master);
+  const grad = sk.rainbow ? 'background:conic-gradient(red,orange,yellow,lime,cyan,blue,violet,red)'
+             : sk.pulse ? 'background:radial-gradient(circle,#fff3c4 0%,' + hexStr(sk.color) + ' 55%,#5a2a05 100%);box-shadow:0 0 18px ' + hexStr(sk.color)
+             : 'background:' + hexStr(sk.color);
+  card.innerHTML = masterBadge(sk) + '<div class="ball" style="' + grad + '"></div><div class="nm">' + (sk.season ? '🏅 ' : '') + sk.name + '</div>' + st;
   card.onclick = () => onSkinTap(sk);
   return card;
 }
 function trailCard(tr) {
   const owned = SAVE.ownedTrails.includes(tr.id), eq = SAVE.equippedTrail === tr.id;
   const card = document.createElement('div');
-  card.className = 'skin' + (eq ? ' equipped' : '');
-  const st = eq ? stEquipped() : owned ? stEquip() : priceTag(tr.price);
-  const col = tr.rainbow ? 'linear-gradient(90deg,red,orange,yellow,lime,cyan,violet)'
+  card.className = 'skin' + masterCls(tr) + (eq ? ' equipped' : '');
+  const st = eq ? stEquipped() : owned ? stEquip() : priceTag(tr.price, tr.master);
+  const col = tr.comet ? 'linear-gradient(90deg,' + hexStr(tr.color) + ',' + hexStr(tr.color2) + ')'
+            : tr.rainbow ? 'linear-gradient(90deg,red,orange,yellow,lime,cyan,violet)'
             : tr.color != null ? hexStr(tr.color) : 'linear-gradient(90deg,#ff5c8d,rgba(255,92,141,0))';
   const prev = '<div class="ball" style="height:18px;width:84%;border-radius:9px;margin:8px auto 10px;background:' + col + '"></div>';
-  card.innerHTML = prev + '<div class="nm">' + tr.name + '</div>' + st;
+  card.innerHTML = masterBadge(tr) + prev + '<div class="nm">' + tr.name + '</div>' + st;
   card.onclick = () => onBuyEquip('trail', tr);
   return card;
 }
 function themeCard(th) {
   const owned = SAVE.ownedThemes.includes(th.id), eq = SAVE.equippedTheme === th.id;
   const card = document.createElement('div');
-  card.className = 'skin' + (eq ? ' equipped' : '');
-  const st = eq ? stEquipped() : owned ? stEquip() : priceTag(th.price);
+  card.className = 'skin' + masterCls(th) + (eq ? ' equipped' : '');
+  const st = eq ? stEquipped() : owned ? stEquip() : priceTag(th.price, th.master);
   const col = 'linear-gradient(180deg,' + hexStr(th.top) + ',' + hexStr(th.mid) + ',' + hexStr(th.bot) + ')';
   const prev = '<div class="ball" style="border-radius:12px;background:' + col + '"></div>';
-  card.innerHTML = prev + '<div class="nm">' + th.name + '</div>' + st;
+  card.innerHTML = masterBadge(th) + prev + '<div class="nm">' + th.name + '</div>' + st;
   card.onclick = () => onBuyEquip('theme', th);
   return card;
 }
@@ -1423,10 +1647,10 @@ function onSkinTap(sk) {
   } else if (sk.season) {
     toast(L('Score ' + RC.seasonGoal + ' this season to unlock (now ' + SAVE.season.best + ')',
             '시즌 ' + RC.seasonGoal + '점 달성 시 해금 (현재 ' + SAVE.season.best + ')'));
-  } else if (SAVE.coins >= sk.price) {
-    SAVE.coins -= sk.price; SAVE.ownedSkins.push(sk.id); SAVE.equipped = sk.id;
+  } else if (spendCoins(sk.price)) {   // #154 원장 차감(잔액 부족이면 false, 아무것도 안 바뀜)
+    SAVE.ownedSkins.push(sk.id); SAVE.equipped = sk.id;
     save(); setRage(false); renderShop(); refreshMeta(); toast(L(sk.name + ' bought & equipped!', sk.name + ' 구매 & 장착!'));
-    logEv('shop_buy', { item: sk.id, kind: 'skin', price: sk.price });
+    logEv('shop_buy', { item: sk.id, kind: 'skin', price: sk.price, balance_after: SAVE.coins, tier: tierOf(sk) });
     queueLinkPrompt('shop');
   } else { toast(notEnoughCoins(sk.price)); }
 }
@@ -1435,23 +1659,23 @@ function onBuyEquip(kind, it) {
   const setEq = id => { if (kind === 'trail') SAVE.equippedTrail = id; else SAVE.equippedTheme = id; };
   if (ownedArr.includes(it.id)) {
     setEq(it.id); save(); if (kind === 'theme') applyTheme(); renderShop(); toast(L(it.name + ' equipped!', it.name + ' 장착!'));
-  } else if (SAVE.coins >= it.price) {
-    SAVE.coins -= it.price; ownedArr.push(it.id); setEq(it.id); save();
+  } else if (spendCoins(it.price)) {
+    ownedArr.push(it.id); setEq(it.id); save();
     if (kind === 'theme') applyTheme(); renderShop(); refreshMeta(); toast(L(it.name + ' bought & equipped!', it.name + ' 구매 & 장착!'));
-    logEv('shop_buy', { item: it.id, kind: kind, price: it.price });
+    logEv('shop_buy', { item: it.id, kind: kind, price: it.price, balance_after: SAVE.coins, tier: tierOf(it) });
     queueLinkPrompt('shop');
   } else { toast(notEnoughCoins(it.price)); }
 }
 // (🪙 가격) 묶음이 줄바꿈으로 갈라지지 않게 NBSP를 쓴다(#54 en 캡처에서 "(🪙 / 120)"로 끊김).
+// #154 경제 측정용 구분값(개인정보 없음): MASTER 수집품이면 'master', 그 외(기본 수집품·소모품) 'base'
+function tierOf(x) { return x && x.master ? 'master' : 'base'; }
 function notEnoughCoins(price) { return L('Not enough coins (🪙 ' + price + ')', '코인이 부족해요 (🪙 ' + price + ')'); }
 function onBuyItem(it) {
-  if (SAVE.coins < it.price) { toast(notEnoughCoins(it.price)); return; }
-  SAVE.coins -= it.price;
-  if (it.id === 'booster') SAVE.boosterRuns += 3;
-  else SAVE.items[it.id] = (SAVE.items[it.id] || 0) + 1;
+  if (!spendCoins(it.price)) { toast(notEnoughCoins(it.price)); return; }
+  addItem(it.id, it.id === 'booster' ? BOOSTER_PACK_RUNS : 1);
   save(); renderShop(); refreshMeta();
   toast(L(it.name + ' purchased!', it.name + ' 구매!'));
-  logEv('shop_buy', { item: it.id, kind: 'item', price: it.price });
+  logEv('shop_buy', { item: it.id, kind: 'item', price: it.price, balance_after: SAVE.coins, tier: tierOf(it) });
   queueLinkPrompt('shop');
 }
 
@@ -1486,24 +1710,25 @@ function renderMissions() {
   list.insertAdjacentHTML('beforeend', '<div class="msec">' + L('Daily Missions', '오늘의 미션') + '<span class="sub">' + L('Resets daily', '매일 초기화') + '</span></div>');
   SAVE.missions.defs.forEach((m, i) => list.appendChild(missionRow(
     MLABELS[m.type] + ' ' + m.target, SAVE.missions.prog[m.type], m.target, m.claimed, '+' + m.reward + ' 🪙', missionDone(i) && !m.claimed,
-    () => { if (missionDone(i) && !m.claimed) { m.claimed = true; SAVE.coins += m.reward; save(); renderMissions(); refreshMeta(); SFX.coin(); toast('+' + m.reward + L(' 🪙 earned!', ' 🪙 획득!')); logEv('mission_claim', { type: 'daily' }); askNotifPermissionOnce(); } })));
+    () => { if (missionDone(i) && !m.claimed) { m.claimed = true; addCoins(m.reward); save(); renderMissions(); refreshMeta(); SFX.coin(); toast('+' + m.reward + L(' 🪙 earned!', ' 🪙 획득!')); logEv('mission_claim', { type: 'daily' }); askNotifPermissionOnce(); } })));
 
   list.insertAdjacentHTML('beforeend', '<div class="msec">' + L('Weekly Missions', '주간 미션') + '<span class="sub">' + L('Resets weekly', '매주 초기화') + '</span></div>');
   SAVE.weekly.defs.forEach((m, i) => list.appendChild(missionRow(
     MLABELS[m.type] + ' ' + m.target, SAVE.weekly.prog[m.type], m.target, m.claimed, '+' + m.reward + ' 🪙', weeklyDone(i) && !m.claimed,
-    () => { if (weeklyDone(i) && !m.claimed) { m.claimed = true; SAVE.coins += m.reward; save(); renderMissions(); refreshMeta(); SFX.coin(); toast('+' + m.reward + L(' 🪙 earned!', ' 🪙 획득!')); logEv('mission_claim', { type: 'weekly' }); askNotifPermissionOnce(); } })));
+    () => { if (weeklyDone(i) && !m.claimed) { m.claimed = true; addCoins(m.reward); save(); renderMissions(); refreshMeta(); SFX.coin(); toast('+' + m.reward + L(' 🪙 earned!', ' 🪙 획득!')); logEv('mission_claim', { type: 'weekly' }); askNotifPermissionOnce(); } })));
 
   list.insertAdjacentHTML('beforeend', '<div class="msec">' + L('Achievements', '업적') + '<span class="sub">' + L('One-time', '평생 1회') + '</span></div>');
   ACHIEVEMENTS.forEach(a => list.appendChild(missionRow(
     a.name, achvVal(a), a.target, !!SAVE.achvClaimed[a.id], '+' + a.reward.coin + ' 🪙', achvVal(a) >= a.target && !SAVE.achvClaimed[a.id],
-    () => { if (achvVal(a) >= a.target && !SAVE.achvClaimed[a.id]) { SAVE.achvClaimed[a.id] = true; SAVE.coins += a.reward.coin; save(); renderMissions(); refreshMeta(); SFX.coin(); toast('🏆 ' + a.name + '! +' + a.reward.coin + '🪙'); logEv('mission_claim', { type: 'achv', id: a.id }); askNotifPermissionOnce(); } })));
+    () => { if (achvVal(a) >= a.target && !SAVE.achvClaimed[a.id]) { SAVE.achvClaimed[a.id] = true; addCoins(a.reward.coin); save(); renderMissions(); refreshMeta(); SFX.coin(); toast('🏆 ' + a.name + '! +' + a.reward.coin + '🪙'); logEv('mission_claim', { type: 'achv', id: a.id }); askNotifPermissionOnce(); } })));
 }
 
 // ----- 보상 헬퍼 -----
 function itemDef(id) { return CONSUMABLES.find(c => c.id === id) || { icon: '🎁', name: id }; }
 function applyReward(rw) {
-  if (rw.coin) SAVE.coins += rw.coin;
-  if (rw.item) SAVE.items[rw.item] = (SAVE.items[rw.item] || 0) + 1;
+  if (rw.coin) addCoins(rw.coin);
+  // #155 4일차 부스터는 예전에 items.booster에만 쌓여 효과가 없었다 → 상점 부스터 1개와 같은 3판 지급
+  if (rw.item) addItem(rw.item, rw.item === 'booster' ? BOOSTER_PACK_RUNS : 1);
 }
 function rewardText(rw) {
   const p = [];

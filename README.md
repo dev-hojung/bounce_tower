@@ -128,7 +128,7 @@ cd tool/webtest && npm i && node run.mjs
 | `interstitial_gap_sec` | 180 | 180~600 | 전면광고 최소 간격(초). 회사 원칙상 180초 미만 불가(`AdPolicy`도 이중 차단) |
 | `danger_max` | 0.42 | 0~0.8 | 최대 위험 발판 비율 |
 | `rage_combo` | 5 | 2~30 | RAGE(무적) 발동 콤보 |
-| `coin_mult` | 1.0 | 0.5~10 | 코인 획득 배율(이벤트용) |
+| `coin_mult` | 1.0 | 0.75~1.25 | 코인 획득 배율(이벤트용, #154 경제 보호로 축소) |
 | `season_enabled` | true | — | 시즌 탭·한정 스킨 노출 |
 | `season_goal` | 60 | 10~100000 | 시즌 한정 스킨 해금 점수 |
 

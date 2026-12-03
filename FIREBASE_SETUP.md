@@ -48,7 +48,7 @@
 | `interstitial_gap_sec` | Number | 45 | 15~600 |
 | `danger_max` | Number | 0.42 | 0~0.8 |
 | `rage_combo` | Number | 5 | 2~30 |
-| `coin_mult` | Number | 1.0 | 0.5~10 |
+| `coin_mult` | Number | 1.0 | 0.75~1.25 |
 | `season_enabled` | Boolean | true | — |
 | `season_goal` | Number | 60 | 10~100000 |
 
