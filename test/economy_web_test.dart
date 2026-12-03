@@ -121,6 +121,25 @@ void main() {
       expect(body, contains('balance: SAVE.coins'));
     });
 
+    // #157: 소모품은 max 병합이 아니라 원장 병합. 가격·효과·출석 소모품 보상은 바뀌지 않는다.
+    test('#157 소모품: mergeCloud에 max 병합 없음, 가격·출석 보상 불변', () {
+      final m = block('function mergeCloud(', '\n}');
+      expect(m, contains('itemLedgerMerge(SAVE, c);'));
+      expect(m, isNot(contains('_maxNum(SAVE.items')));
+      expect(m, isNot(contains('_maxNum(SAVE.boosterRuns')));
+      expect(m, isNot(contains('_maxNum(c.items')));
+      final cons = block('const CONSUMABLES = [', '];');
+      expect(cons, contains("id: 'revive',  name: L('Revive Ticket', '부활권'),     price: 80,"));
+      expect(cons, contains("id: 'booster', name: L('Coin Booster', '코인 부스터'), price: 120,"));
+      expect(cons, contains("id: 'shield',  name: L('Start Shield', '시작 보호막'), price: 60,"));
+      final daily = block('const DAILY_REWARDS = [', '];');
+      expect(RegExp(r'\{ item: ').allMatches(daily).length, 2);
+      final lines = daily.split('\n').where((l) => l.trim().startsWith('{')).toList();
+      expect(lines[3], contains("{ item: 'booster' }"));
+      expect(lines[5], contains("{ item: 'shield' }"));
+      expect(html, contains('const BOOSTER_PACK_RUNS = 3;'));
+    });
+
     test('저장 키·보유 병합은 그대로, 코인은 원장 병합(bt_save_v2, _unionArr, ledgerMerge)', () {
       expect(html, contains("const SAVE_KEY = 'bt_save_v2';"));
       expect(html,

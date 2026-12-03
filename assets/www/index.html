@@ -742,11 +742,22 @@ function itemLedgerMerge(s, c) {
 // 예전 ID의 기록은 클라우드 원장에 남아 그대로 합산된다.
 const DEVICE_ID_KEY = 'bt_device_id';
 let _deviceId = null;
+// #156 (#155 QA 중간) — 기기 ID가 겹치면 두 기기의 원장 항목이 하나로 합쳐져(max) 획득·사용이 사라진다.
+// 시각 + crypto.getRandomValues 8자(base36, 약 41비트)로 만들고, crypto가 없는 환경에서만 Math.random으로 폴백.
+function _deviceRand8() {
+  let s = '';
+  try {
+    const a = new Uint32Array(8); crypto.getRandomValues(a);
+    for (let i = 0; i < 8; i++) s += (a[i] % 36).toString(36);
+  } catch (e) { s = ''; }
+  while (s.length < 8) s += Math.floor(Math.random() * 36).toString(36);
+  return s;
+}
 function deviceId() {
   if (_deviceId) return _deviceId;
   try { _deviceId = localStorage.getItem(DEVICE_ID_KEY); } catch (e) {}
   if (!_deviceId || !/^d[a-z0-9]{6,24}$/.test(_deviceId)) {
-    _deviceId = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    _deviceId = 'd' + Date.now().toString(36) + _deviceRand8();
     try { localStorage.setItem(DEVICE_ID_KEY, _deviceId); } catch (e) {}
   }
   return _deviceId;
