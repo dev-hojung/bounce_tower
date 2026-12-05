@@ -1,0 +1,213 @@
+{
+  "now": "Sun Dec 06 2026 12:00:00 GMT+0900 (한국 표준시)",
+  "seed": {
+    "coins": 1234,
+    "best": 87,
+    "nickname": "Tester",
+    "nickSet": true,
+    "linkPrompted": true,
+    "notifAsked": true,
+    "items": {
+      "revive": 2,
+      "shield": 1,
+      "booster": 0
+    },
+    "boosterRuns": 5,
+    "daily": {
+      "last": "2026-12-5",
+      "streak": 3
+    },
+    "missions": {
+      "date": "2026-12-6",
+      "defs": [
+        {
+          "type": "combo",
+          "target": 8,
+          "reward": 40,
+          "claimed": false
+        },
+        {
+          "type": "depth",
+          "target": 40,
+          "reward": 50,
+          "claimed": false
+        },
+        {
+          "type": "coins",
+          "target": 80,
+          "reward": 35,
+          "claimed": false
+        }
+      ],
+      "prog": {
+        "combo": 5,
+        "depth": 40,
+        "coins": 20
+      }
+    },
+    "weekly": {
+      "week": "2026-W50",
+      "defs": [
+        {
+          "type": "games",
+          "target": 10,
+          "reward": 50,
+          "claimed": false
+        },
+        {
+          "type": "depth",
+          "target": 120,
+          "reward": 100,
+          "claimed": false
+        },
+        {
+          "type": "coins",
+          "target": 500,
+          "reward": 100,
+          "claimed": false
+        }
+      ],
+      "prog": {
+        "games": 4,
+        "depth": 60,
+        "coins": 150
+      }
+    },
+    "stats": {
+      "games": 12,
+      "bestDepth": 60,
+      "bestCombo": 9,
+      "rages": 2,
+      "coinsTotal": 900
+    },
+    "achvClaimed": {}
+  },
+  "screens": [
+    {
+      "screen": "shop",
+      "lang": "en",
+      "size": "360×800",
+      "uiPixelDiff": 0,
+      "textSame": true,
+      "rectSame": true,
+      "rects": 6,
+      "base": "shop_en_base.png",
+      "after": "shop_en_after.png"
+    },
+    {
+      "screen": "missions",
+      "lang": "en",
+      "size": "360×800",
+      "uiPixelDiff": 0,
+      "textSame": true,
+      "rectSame": true,
+      "rects": 8,
+      "base": "missions_en_base.png",
+      "after": "missions_en_after.png"
+    },
+    {
+      "screen": "daily",
+      "lang": "en",
+      "size": "360×800",
+      "uiPixelDiff": 0,
+      "textSame": true,
+      "rectSame": true,
+      "rects": 9,
+      "base": "daily_en_base.png",
+      "after": "daily_en_after.png"
+    },
+    {
+      "screen": "gameover",
+      "lang": "en",
+      "size": "360×800",
+      "uiPixelDiff": 0,
+      "textSame": true,
+      "rectSame": true,
+      "rects": 5,
+      "base": "gameover_en_base.png",
+      "after": "gameover_en_after.png"
+    },
+    {
+      "screen": "shop",
+      "lang": "ko",
+      "size": "360×800",
+      "uiPixelDiff": 0,
+      "textSame": true,
+      "rectSame": true,
+      "rects": 6,
+      "base": "shop_ko_base.png",
+      "after": "shop_ko_after.png"
+    },
+    {
+      "screen": "missions",
+      "lang": "ko",
+      "size": "360×800",
+      "uiPixelDiff": 0,
+      "textSame": true,
+      "rectSame": true,
+      "rects": 8,
+      "base": "missions_ko_base.png",
+      "after": "missions_ko_after.png"
+    },
+    {
+      "screen": "daily",
+      "lang": "ko",
+      "size": "360×800",
+      "uiPixelDiff": 0,
+      "textSame": true,
+      "rectSame": true,
+      "rects": 9,
+      "base": "daily_ko_base.png",
+      "after": "daily_ko_after.png"
+    },
+    {
+      "screen": "gameover",
+      "lang": "ko",
+      "size": "360×800",
+      "uiPixelDiff": 0,
+      "textSame": true,
+      "rectSame": true,
+      "rects": 5,
+      "base": "gameover_ko_base.png",
+      "after": "gameover_ko_after.png"
+    }
+  ],
+  "ads": [
+    {
+      "build": "base",
+      "interstitial": 1,
+      "rewarded": 0,
+      "rewardedReady": 1,
+      "duringPlay": 0,
+      "beforeGameOver": 0,
+      "calls": [
+        [
+          "isRewardedReady",
+          "over"
+        ],
+        [
+          "showInterstitial",
+          "over"
+        ]
+      ]
+    },
+    {
+      "build": "after",
+      "interstitial": 1,
+      "rewarded": 0,
+      "rewardedReady": 1,
+      "duringPlay": 0,
+      "beforeGameOver": 0,
+      "calls": [
+        [
+          "isRewardedReady",
+          "over"
+        ],
+        [
+          "showInterstitial",
+          "over"
+        ]
+      ]
+    }
+  ]
+}
