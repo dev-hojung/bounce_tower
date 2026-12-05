@@ -6,6 +6,40 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import 'ad_policy.dart';
 
+/// 보상형 미리 로드(`_loadRewarded`) 이벤트의 placement (업무 #165).
+/// 미리 로드는 특정 노출 지점과 무관하므로 `game_over` 대신 이 값을 쓴다.
+/// 전면 광고 로드는 범위 밖이라 `game_over` 그대로다.
+const String kRewardedPreloadPlacement = 'preload';
+
+/// 보상형 미리 로드 이벤트(`ad_request`/`ad_loaded`/`ad_load_failed`) 파라미터.
+/// 키 순서는 기존과 같다: format → placement → [extra].
+Map<String, Object> rewardedPreloadParams([
+  Map<String, Object> extra = const {},
+]) => {'format': 'rewarded', 'placement': kRewardedPreloadPlacement, ...extra};
+
+/// 보상형 광고 show 1회의 보상 획득 상태 (업무 #165).
+///
+/// show를 호출할 때마다 새로 만든다. `onUserEarnedReward`가 같은 show에서
+/// 여러 번 와도 `ad_reward_earned`는 처음 한 번만 기록한다.
+/// 닫힘 뒤에 늦게 온 콜백도 기록은 한다(반환값 판정은 기존 그대로).
+class RewardEarnedTracker {
+  RewardEarnedTracker(this.log, this.placement);
+
+  final AdEventLog log;
+  final String placement;
+
+  bool _earned = false;
+
+  /// 이번 show에서 보상 콜백을 한 번이라도 받았는지.
+  bool get earned => _earned;
+
+  void onEarned() {
+    if (_earned) return;
+    _earned = true;
+    log.log('ad_reward_earned', {'format': 'rewarded', 'placement': placement});
+  }
+}
+
 /// AdMob 전면/보상형 광고 관리.
 ///
 /// ⚠️ 현재는 Google 공식 **테스트 광고 ID**를 사용한다. 실제 출시 전
@@ -191,7 +225,7 @@ class AdManager {
     if (_rewarded != null || _rewardedLoading) return;
     _rewardedLoading = true;
     final started = DateTime.now();
-    log.log('ad_request', {'format': 'rewarded', 'placement': 'game_over'});
+    log.log('ad_request', rewardedPreloadParams());
     RewardedAd.load(
       adUnitId: _AdUnits.rewarded,
       request: const AdRequest(),
@@ -199,21 +233,23 @@ class AdManager {
         onAdLoaded: (ad) {
           _rewardedLoading = false;
           _rewarded = ad;
-          log.log('ad_loaded', {
-            'format': 'rewarded',
-            'placement': 'game_over',
-            'latency_ms': DateTime.now().difference(started).inMilliseconds,
-          });
+          log.log(
+            'ad_loaded',
+            rewardedPreloadParams({
+              'latency_ms': DateTime.now().difference(started).inMilliseconds,
+            }),
+          );
         },
         onAdFailedToLoad: (err) {
           _rewardedLoading = false;
           _rewarded = null;
-          log.log('ad_load_failed', {
-            'format': 'rewarded',
-            'placement': 'game_over',
-            'error_code': err.code,
-            'error_domain': err.domain,
-          });
+          log.log(
+            'ad_load_failed',
+            rewardedPreloadParams({
+              'error_code': err.code,
+              'error_domain': err.domain,
+            }),
+          );
         },
       ),
     );
@@ -243,7 +279,8 @@ class AdManager {
     _rewardedInFlight = true;
 
     final completer = Completer<dynamic>();
-    bool earned = false;
+    // show마다 새로 만든다 → 다음 show에서는 다시 1건 기록된다.
+    final reward = RewardEarnedTracker(log, placement);
 
     void finish(RewardedAd a, dynamic result) {
       a.dispose();
@@ -259,7 +296,7 @@ class AdManager {
       onAdDismissedFullScreenContent: (a) {
         // 보상형도 전면 쿨다운에 포함(PRD F-B2).
         policy?.recordFullscreenClosed();
-        finish(a, earned);
+        finish(a, reward.earned);
       },
       onAdFailedToShowFullScreenContent: (a, err) {
         log.log('ad_show_failed', {
@@ -272,9 +309,12 @@ class AdManager {
     );
 
     onFullscreenShow?.call();
-    ad.show(onUserEarnedReward: (ad, reward) {
-      earned = true; // 여러 번 와도 결과는 한 번만 전달된다(completer)
-    });
+    ad.show(
+      onUserEarnedReward: (_, _) {
+        // 여러 번 와도 이벤트는 1건, 결과는 한 번만 전달된다(completer).
+        reward.onEarned();
+      },
+    );
 
     return completer.future;
   }
@@ -298,15 +338,16 @@ class _AdUnits {
 
   // iOS: 실제 광고 단위 (2026-11-28 대표 전달). Android: TODO(A2) 대표가 ID를 주면 교체.
   static const _releaseInterstitialAndroid = _testInterstitialAndroid;
-  static const _releaseInterstitialIos = 'ca-app-pub-2629679506425191/9422764607';
+  static const _releaseInterstitialIos =
+      'ca-app-pub-2629679506425191/9422764607';
   static const _releaseRewardedAndroid = _testRewardedAndroid;
   static const _releaseRewardedIos = 'ca-app-pub-2629679506425191/5675091284';
 
   static String get interstitial => !kReleaseMode
       ? (Platform.isAndroid ? _testInterstitialAndroid : _testInterstitialIos)
       : (Platform.isAndroid
-          ? _releaseInterstitialAndroid
-          : _releaseInterstitialIos);
+            ? _releaseInterstitialAndroid
+            : _releaseInterstitialIos);
 
   static String get rewarded => !kReleaseMode
       ? (Platform.isAndroid ? _testRewardedAndroid : _testRewardedIos)

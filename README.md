@@ -116,6 +116,49 @@ cd tool/webtest && npm i && node run.mjs
   NormalTheme이 `@color/brand_bg`로 남아 있는지 확인한다(`test/splash_input_test.dart`가 검사).
 - DEV 튜닝 패널(debug 빌드의 `?dev=1`)에는 밸런스 슬라이더만 둔다. 즉시 무적 같은 치트 버튼은 넣지 않는다(#81).
 
+## 광고 계측 (Firebase Analytics, #165)
+
+`lib/ads.dart`의 `AdEventLog` → `AnalyticsService.logEvent`로 전송한다. 모든 광고 이벤트는 `format`(interstitial/rewarded)과 `placement`를 가진다. 개인정보 파라미터는 없다.
+
+| 이벤트 | 시점 | 파라미터 |
+|---|---|---|
+| `ad_request` / `ad_loaded` / `ad_load_failed` (전면) | 전면 광고 미리 로드 | `format=interstitial`, `placement=game_over`, `latency_ms` / `error_code`·`error_domain` |
+| `ad_request` / `ad_loaded` / `ad_load_failed` (보상형) | 보상형 미리 로드(`_loadRewarded`) | `format=rewarded`, **`placement=preload`** (#165에서 `game_over` → `preload`), `latency_ms` / `error_code`·`error_domain` |
+| `ad_impression` | 광고 노출 | `format`, `placement` (보상형: `revive` / `coin_double`, v2부터 `daily_bonus`) |
+| **`ad_reward_earned`** (#165 신규) | 보상형 `onUserEarnedReward` — show 1회당 **최대 1건**(콜백 중복은 1건) | `format=rewarded`, `placement` |
+| `ad_show_failed` | 표시 실패 | `format`, `placement`, `error_code` |
+| `ad_skipped` | 게이트·미로드로 건너뜀 | `format`, `placement`, `reason` |
+
+### 보상형 완료율
+
+```
+완료율(placement P) = count(ad_reward_earned, placement=P)
+                   ÷ count(ad_impression, format=rewarded, placement=P)
+```
+
+- placement별로 따로 계산한다(`revive`, `coin_double`, v2부터 `daily_bonus`). 이벤트 **건수** 기준.
+- `preload`는 노출이 없어 완료율 대상이 아니다. fill(`ad_loaded ÷ ad_request`)·로드 지연(`latency_ms`)용이다.
+- 분모는 반드시 `format=rewarded`로 거른다. AdMob–Firebase 연결 시 SDK가 자동 수집하는 `ad_impression`(파라미터 없음)이 섞일 수 있다(추정).
+- 콘솔에서 `format`·`placement`로 나눠 보려면 이벤트 범위 커스텀 측정기준 등록이 필요하다(대표 작업, 등록 이전 데이터는 나눠 보이지 않을 수 있음(추정)).
+- 참고 지표: 웹 이벤트 `revive(source=ad)`·`coin_double(source=ad)`는 보상이 실제 **적용된** 수다. `ad_reward_earned`보다 적으면 닫힘 뒤 늦게 온 콜백 등 "받았지만 반영 안 된" 경우다.
+
+### placement 변경 영향 (#165)
+
+이 버전부터 보상형 `ad_request/ad_loaded/ad_load_failed`는 `placement=preload`로 들어온다. `placement=game_over`로 로드 이벤트를 세던 리포트는 수치가 줄거나 끊겨 보이므로, 앱 버전으로 나누거나 `format` 조건을 함께 건다. 전면 광고 로드는 `game_over` 그대로다.
+
+### DebugView 확인 절차 (Android)
+
+1. 디버그 빌드를 에뮬레이터/기기에 설치한다(`flutter run` — debug/profile은 항상 테스트 광고 ID).
+2. `adb shell setprop debug.firebase.analytics.app com.bounce.tower`
+3. Firebase 콘솔 → Analytics → DebugView에서 기기를 선택한다.
+4. 앱 실행 → 보상형 `ad_request`·`ad_loaded`가 `placement=preload`로 오는지 확인.
+5. 게임 오버 → 부활 광고 끝까지 시청 → `ad_impression{rewarded, revive}`와 `ad_reward_earned{rewarded, revive}`가 1건씩.
+6. 다음 판 게임 오버 → 코인 2배 광고 끝까지 시청 → `ad_reward_earned{coin_double}` 1건.
+7. 부활 광고를 중간에 닫기 → `ad_impression`만 있고 `ad_reward_earned`는 없음.
+8. 끝나면 `adb shell setprop debug.firebase.analytics.app .none.`
+- iOS(참고): Xcode 스킴 실행 인자에 `-FIRDebugEnabled`.
+- 단위 테스트: `flutter test test/ad_reward_log_test.dart`
+
 ## Remote Config로 조정 가능한 값
 
 콘솔에 파라미터를 안 만들어도 `lib/remote_config.dart`의 기본값으로 동작한다.

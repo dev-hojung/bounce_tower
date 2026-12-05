@@ -61,4 +61,4 @@ showInterstitialThen:
 - 미로드: 기다리지 않고 건너뛴다.
 - 시계 역행: 쿨다운 중으로 보고 기준 시각을 현재로 재설정한다.
 - 저장 키: `ad_session_count`, `ad_last_background_at`, `ad_last_fullscreen_closed_at`.
-- 계측: `ad_request`, `ad_loaded`, `ad_load_failed`, `ad_impression`, `ad_show_failed`, `ad_skipped(reason)` → Firebase Analytics(`AnalyticsService`).
+- 계측: `ad_request`, `ad_loaded`, `ad_load_failed`, `ad_impression`, `ad_reward_earned`(#165), `ad_show_failed`, `ad_skipped(reason)` → Firebase Analytics(`AnalyticsService`).

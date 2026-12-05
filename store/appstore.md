@@ -21,7 +21,7 @@
 
 **이름**
 ```
-바운스 타워 : Bounce Tower
+바운스 타워
 ```
 
 **부제** (30자)
@@ -36,14 +36,14 @@
 
 **키워드** (100자)
 ```
-헬릭스,점프,공,낙하,원터치,아케이드,캐주얼,오프라인,타워,하이퍼캐주얼,킬링타임,무료게임,콤보,랭킹,중독
+공,낙하,나선,원터치,아케이드,캐주얼,오프라인,하이퍼캐주얼,킬링타임,콤보,랭킹,중독,튕기기,네온,부수기
 ```
 
 ## English (U.S.)
 
 **Name**
 ```
-Bounce Tower: Helix Drop
+Bounce Tower
 ```
 
 **Subtitle** (30)
@@ -58,7 +58,7 @@ One drag and you know the rules. Chain five drops to ignite RAGE mode and smash 
 
 **Keywords** (100)
 ```
-helix,jump,ball,drop,stack,spiral,arcade,casual,offline,one touch,hyper casual,tap,combo,fall,smash
+ball,drop,spiral,arcade,casual,offline,one touch,hyper casual,tap,combo,fall,smash,neon,endless
 ```
 
 ## 스크린샷

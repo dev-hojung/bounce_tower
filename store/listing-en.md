@@ -6,10 +6,10 @@
 ## App name (max 30)
 
 ```
-Bounce Tower: Helix Drop
+Bounce Tower
 ```
 
-Alternative: `Bounce Tower` (short)
+Confirmed in #163.
 
 ## Short description (max 80)
 
