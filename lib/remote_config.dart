@@ -19,6 +19,14 @@ class RemoteConfigService {
     'coin_mult': 1.0, // 코인 획득 배율(이벤트용)
     'season_enabled': true, // 시즌 랭킹 탭 노출
     'season_goal': 60, // 시즌 한정 스킨 해금 점수
+    // #161 A: 화면 폭만큼 드래그했을 때 회전량(rad). 3.12 = 폭 390px에서 예전(0.008rad/px)과 같은 감각.
+    'rotate_per_screen': 3.12,
+    // #162 일일 미션 v2. 기본 false(#199 D4) — 콘솔에서 켜고 끈다. false면 v1 미션(롤백 상태).
+    'dm_v2_enabled': false,
+    'dm_reward_mult': 1.0, // 미션 보상 배율
+    'dm_bonus_coins': 30, // 완료 보너스(int). 0이면 보너스 카드 숨김
+    'dm_ad_bonus_enabled': true, // 선택형 광고 보너스 버튼
+    'dm_ad_bonus_mult': 1.0, // 광고 추가분 = 보너스 × 배율(1.0 초과 금지)
   };
 
   /// 각 키의 허용 범위 (min, max). bool·미등재 키는 클램프하지 않는다.
@@ -32,6 +40,11 @@ class RemoteConfigService {
     // ⚠️ index.html의 COIN_MULT_MIN/MAX와 같은 값이어야 한다.
     'coin_mult': [0.75, 1.25],
     'season_goal': [10, 100000],
+    // ⚠️ 아래 범위는 index.html applyRemoteConfig()의 웹 이중 클램프(RC_RANGES)와 같은 값이어야 한다.
+    'rotate_per_screen': [2.0, 5.0],
+    'dm_reward_mult': [0.75, 1.25],
+    'dm_bonus_coins': [0, 50],
+    'dm_ad_bonus_mult': [0.0, 1.0],
   };
 
   final Map<String, dynamic> _values = Map<String, dynamic>.from(_defaults);
@@ -104,5 +117,11 @@ class RemoteConfigService {
         'seasonGoal': _int('season_goal'),
         'interstitialEveryRuns': _int('interstitial_every_runs'),
         'firstRunsNoAds': _int('first_runs_no_ads'),
+        'rotatePerScreen': _double('rotate_per_screen'),
+        'dmV2': _values['dm_v2_enabled'] == true,
+        'dmRewardMult': _double('dm_reward_mult'),
+        'dmBonus': _int('dm_bonus_coins'),
+        'dmAdBonus': _values['dm_ad_bonus_enabled'] == true,
+        'dmAdMult': _double('dm_ad_bonus_mult'),
       };
 }

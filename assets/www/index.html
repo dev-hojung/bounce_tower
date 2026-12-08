@@ -40,7 +40,7 @@
           box-shadow: inset 0 0 120px 30px rgba(255,80,140,.0); transition: box-shadow .2s; }
   #rage.on { box-shadow: inset 0 0 140px 40px rgba(255,80,140,.55); animation: ragevig .7s ease-in-out infinite alternate; }
   @keyframes ragevig { from { box-shadow: inset 0 0 110px 28px rgba(255,80,140,.42); } to { box-shadow: inset 0 0 165px 58px rgba(255,80,140,.72); } }
-  #hint { position: fixed; bottom: 90px; left: 0; right: 0; text-align: center; color: #fff; font-size: 16px;
+  #hint { position: fixed; bottom: calc(90px + var(--safe-bottom, env(safe-area-inset-bottom))); left: 0; right: 0; text-align: center; color: #fff; font-size: 16px;
           z-index: 10; pointer-events: none; opacity: .9; animation: pulse 1.4s ease-in-out infinite; display: none; }
   #hint.show { display: block; }
   @keyframes pulse { 0%,100%{opacity:.4} 50%{opacity:.95} }
@@ -58,7 +58,8 @@
   .chip { display: inline-flex; align-items: center; gap: 5px; background: rgba(20,20,40,.85); color: #ffd84d;
           font-weight: 700; font-size: 16px; padding: 7px 15px; border-radius: 30px; }
 
-  .screen { position: fixed; inset: 0; z-index: 20; display: none; flex-direction: column; align-items: center;
+  /* #161 B-1: 내용이 화면 높이를 넘으면 세로 스크롤(작은 화면에서 버튼이 잘려 못 누르는 일 방지) */
+  .screen { position: fixed; inset: 0; z-index: 20; display: none; flex-direction: column; align-items: center; overflow-y: auto; -webkit-overflow-scrolling: touch;
             background: rgba(8,8,20,.86); backdrop-filter: blur(6px);
             padding: calc(20px + var(--safe-top, env(safe-area-inset-top))) 20px calc(20px + var(--safe-bottom, env(safe-area-inset-bottom))); }
   .screen.show { display: flex; }
@@ -85,6 +86,7 @@
   #home .tab { flex: 1; pointer-events: auto; cursor: pointer; background: rgba(255,255,255,.08); border-radius: 16px;
                padding: 14px 0; text-align: center; color: #fff; font-size: 13px; font-weight: 600; }
   #home .tab .ic { font-size: 22px; display: block; margin-bottom: 4px; }
+  #home .homestack { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 16px; align-items: center; }
   #home .tab .badge { display:inline-block; min-width:16px; height:16px; line-height:16px; background:#ff3b5c; color:#fff; font-size:10px; border-radius:8px; padding:0 4px; margin-left:4px; vertical-align: top; }
 
   /* ===== GAME OVER ===== */
@@ -95,6 +97,35 @@
   #over .btns { display: flex; flex-direction: column; gap: 10px; align-items: center; width: 100%; max-width: 320px; }
   #over .row2 { display: flex; gap: 10px; width: 100%; }
   #over .row2 .btn { flex: 1; padding: 13px 0; font-size: 15px; }
+
+  /* ===== #161 B: 짧은 화면 (요소 추가·삭제 없이 크기·간격만). 높이 700px 초과 기기는 변화 없음 ===== */
+  @media (max-height: 700px) {
+    #home .title { font-size: 32px; }
+    #home .sub { margin-top: 4px; }
+    #home .homebest { margin-top: 10px; }
+    #home .homestack { gap: 10px; }
+    #home .howto { padding: 10px 14px; }
+    #home .howto h3 { margin-bottom: 6px; }
+    #home .howto li { line-height: 1.45; }
+    #home .tab { padding: 11px 0; }
+    #over h1 { font-size: 24px; margin: 0 0 2px; }
+    #over .fin { font-size: 42px; }
+    #over .earn { margin-bottom: 14px; }
+    #over .btns { gap: 8px; }
+    #over .btns > .btn { padding-top: 12px; padding-bottom: 12px; }   /* 19px 글자 + 24 = 46px ≥ 44 */
+    /* B-5: 광고 버튼(부활·2배)과 다시 하기/홈 사이 간격은 줄이지 않는다(8 + 2 = 기존 10px) */
+    #over .row2 { margin-top: 2px; }
+  }
+  @media (max-height: 600px) {
+    #home .title { font-size: 28px; }
+    #home .homebest { margin-top: 6px; }
+    /* "게임 방법" 접기: 첫 실행(games==0)에는 펼침, 2판째부터 접힘(fold). 제목 줄을 누르면 토글 */
+    #home .howto h3 { pointer-events: auto; cursor: pointer; margin-bottom: 0; padding: 4px 0; }
+    #home .howto h3::before { content: '▾ '; }
+    #home .howto.fold h3::before { content: '▸ '; }
+    #home .howto:not(.fold) h3 { margin-bottom: 6px; }
+    #home .howto.fold ul { display: none; }
+  }
 
   /* ===== 스킨 그리드 ===== */
   .shoptabs { width: 100%; max-width: 408px; display: flex; gap: 6px; margin-bottom: 10px; }
@@ -141,6 +172,21 @@
   .daycell .dc { position:absolute; top:2px; right:4px; color:#4dffa0; font-size:10px; }
   .msec { color:#fff; font-size:15px; font-weight:800; margin:6px 2px 8px; }
   .msec .sub { color:#8a8aa0; font-size:11px; font-weight:600; margin-left:6px; }
+  /* #162 v2: 슬롯 라벨·완료 보너스 카드 (기존 .mission/.dailybox 톤 재사용) */
+  .mission .slot { display:inline-block; font-size:10px; font-weight:800; letter-spacing:.5px; color:#1a1205; background:#4dd2ff; border-radius:6px; padding:1px 6px; margin-right:6px; vertical-align:1px; }
+  .mission .slot.s1 { background:#ffd84d; }
+  .mission .slot.s2 { background:#ff8f5c; }
+  .dmbonus { background:rgba(255,216,77,.10); border:1px solid rgba(255,216,77,.35); border-radius:14px; padding:14px; margin-bottom:16px; text-align:center; }
+  .dmbonus .bt { color:#ffd84d; font-size:14px; font-weight:800; margin-bottom:10px; }
+  .dmbonus .dmBtn { min-height:44px; width:100%; padding:10px 16px; font-size:15px; }
+  .dmbonus .dmBtn + .dmBtn, .dmbonus .dmBtn + .dmnote, .dmbonus .dmnote + .dmBtn { margin-top:12px; }
+  .dmbonus .dmnote { color:#8a8aa0; font-size:12px; font-weight:600; }
+  .dmhint { color:#8a8aa0; font-size:12px; margin:-2px 2px 10px; }
+  /* #161 A2: 계정 모달 드래그 감도 3단계(.shoptab 재사용, 터치 높이 44px) */
+  .sensrow { margin: 4px 0 12px; text-align: left; }
+  .sensrow .sl { color: #c7c7da; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .sensrow .shoptabs { margin-bottom: 0; }
+  .sensrow .shoptab { padding: 14px 0; line-height: 16px; }
 
   /* ===== 랭킹 ===== */
   .tier { text-align:center; margin-bottom:14px; }
@@ -243,9 +289,9 @@
     <div class="sub" data-ko="드래그로 타워를 돌려 틈으로 떨어지세요">Spin the tower and drop through the gaps</div>
     <div class="homebest" id="homeBest">BEST 0</div>
   </div>
-  <div style="width:100%;max-width:460px;display:flex;flex-direction:column;gap:16px;align-items:center">
-    <div class="howto">
-      <h3 data-ko="게임 방법">HOW TO PLAY</h3>
+  <div class="homestack">
+    <div class="howto" id="howto">
+      <h3 id="howtoHead" data-ko="게임 방법">HOW TO PLAY</h3>
       <ul>
         <li><span>👆</span><div data-ko="&lt;b&gt;드래그&lt;/b&gt;로 타워를 좌우로 돌려요"><b>Drag</b> to spin the tower left and right</div></li>
         <li><span>🕳️</span><div data-ko="빈틈에 맞춰 공을 &lt;b&gt;아래로 통과&lt;/b&gt;시켜요">Line up a gap and <b>drop the ball through</b></div></li>
@@ -264,7 +310,7 @@
 </div>
 
 <!-- 게임 오버 -->
-<div id="over" class="screen" style="justify-content:center">
+<div id="over" class="screen" style="justify-content:center;justify-content:safe center">
   <h1>GAME OVER</h1>
   <div class="fin" id="finalScore">0</div>
   <div class="best" id="bestScore">BEST 0</div>
@@ -368,6 +414,14 @@
       <span>Sign in with Apple</span>
     </button>
     <div class="err" id="acctErr"></div>
+    <div class="sensrow">
+      <div class="sl" data-ko="드래그 감도">Drag sensitivity</div>
+      <div class="shoptabs" id="sensTabs">
+        <div class="shoptab" data-sens="low" data-ko="낮게">Low</div>
+        <div class="shoptab active" data-sens="normal" data-ko="보통">Normal</div>
+        <div class="shoptab" data-sens="high" data-ko="높게">High</div>
+      </div>
+    </div>
     <div class="acts"><button class="btn ghost" id="acctClose" data-ko="닫기">Close</button></div>
     <div class="skip" id="acctLinks"><a id="acctSignOut" data-ko="로그아웃">Sign out</a><span id="acctSep"> &nbsp;·&nbsp; </span><a id="acctDelete" class="danger" data-ko="계정 삭제">Delete account</a></div>
     <div class="skip" id="acctPrivacyRow" style="display:none"><a id="acctPrivacy" data-ko="광고 개인정보 설정">Ad privacy settings</a></div>
@@ -387,7 +441,7 @@
   <div class="grip" id="grip">⚙ DEV TUNING</div>
   <div class="row"><label>Gravity</label><input id="s_grav" type="range" min="20" max="90" step="1"><span class="val" id="v_grav"></span></div>
   <div class="row"><label>Bounce</label><input id="s_bounce" type="range" min="8" max="30" step="0.5"><span class="val" id="v_bounce"></span></div>
-  <div class="row"><label>Rotate speed</label><input id="s_rot" type="range" min="0.002" max="0.02" step="0.001"><span class="val" id="v_rot"></span></div>
+  <div class="row"><label>Rotate/screen</label><input id="s_rot" type="range" min="2" max="5" step="0.01"><span class="val" id="v_rot"></span></div>
   <div class="row"><label>Danger ratio</label><input id="s_danger" type="range" min="0" max="0.6" step="0.02"><span class="val" id="v_danger"></span></div>
   <div class="row"><label>Ring spacing</label><input id="s_gap" type="range" min="1.6" max="3.2" step="0.1"><span class="val" id="v_gap"></span></div>
 </div>
@@ -437,7 +491,27 @@ applyStaticI18n();
 const DEV_TOOLS = (function () { try { return new URLSearchParams(location.search).get('dev') === '1'; } catch (e) { return false; } })();
 
 // ---- 튜닝 파라미터 ----
-const P ={ gravity: 48, bounce: 19, rotateSpeed: 0.008, dangerMax: 0.42, ringSpacing: 2.2 };
+// rotatePerScreen(#161 A): 화면 폭(refW)만큼 드래그했을 때 회전량(rad). 3.12 = 폭 390px에서 예전 0.008rad/px와 같은 감각.
+const P ={ gravity: 48, bounce: 19, rotatePerScreen: 3.12, dangerMax: 0.42, ringSpacing: 2.2 };
+// 기준 폭: 아주 좁거나 넓은 기기에서 값이 극단으로 가지 않게 320~600px로 자른다(resize 때 다시 계산).
+function calcRefW(w) { return Math.min(600, Math.max(320, +w || 390)); }
+let refW = calcRefW(window.innerWidth);
+function rotationFor(dx) { return dx / refW * P.rotatePerScreen * sensMult(); }
+// #161 A2: 사용자 감도 3단계. 기기별 설정이라 SAVE·클라우드에 넣지 않고 별도 키(bt_sens)에 둔다.
+const SENS_KEY = 'bt_sens';
+const SENS_MULT = { low: 0.8, normal: 1.0, high: 1.25 };
+let _sens = null;
+function sensLevel() {
+  if (_sens) return _sens;
+  let v = null; try { v = localStorage.getItem(SENS_KEY); } catch (e) {}
+  _sens = Object.prototype.hasOwnProperty.call(SENS_MULT, v) ? v : 'normal';
+  return _sens;
+}
+function setSensLevel(v) {
+  if (!Object.prototype.hasOwnProperty.call(SENS_MULT, v)) v = 'normal';
+  _sens = v; try { localStorage.setItem(SENS_KEY, v); } catch (e) {}
+}
+function sensMult() { return SENS_MULT[sensLevel()]; }
 
 const N_SLOTS = 12, SLOT_ANG = (Math.PI * 2) / N_SLOTS;
 const R_INNER = 1.7, R_OUTER = 3.1, R_MID = (R_INNER + R_OUTER) / 2, BALL_R = 0.55;
@@ -451,7 +525,23 @@ const RC = {
   seasonEnabled: true, seasonGoal: 60,
   firstRunsNoAds: 3,        // 첫 N판은 전면광고 없음 (첫인상 보호, 심화설계 4.3)
   interstitialEveryRuns: 3, // 그 이후 M판마다 1회
+  rotatePerScreen: 3.12,    // #161 A
+  dmV2: false, dmRewardMult: 1.0, dmBonus: 30, dmAdBonus: true, dmAdMult: 1.0,   // #162 일일 미션 v2
 };
+// #161·#162 웹 이중 클램프. ⚠️ lib/remote_config.dart의 _bounds와 같은 값.
+// 숫자가 아니면(누락·문자열·NaN) 기본값, 범위 밖이면 끝값. int 키는 반올림.
+const RC_RANGES = {
+  rotatePerScreen: [2.0, 5.0, 3.12],
+  dmRewardMult: [0.75, 1.25, 1.0],
+  dmBonus: [0, 50, 30, true],
+  dmAdMult: [0.0, 1.0, 1.0],
+};
+function clampRc(key, v) {
+  const r = RC_RANGES[key];
+  if (typeof v !== 'number' || !isFinite(v)) return r[2];
+  const c = Math.min(r[1], Math.max(r[0], v));
+  return r[3] ? Math.round(c) : c;
+}
 // #154 코인 이벤트 배율 안전 범위. ⚠️ lib/remote_config.dart의 _bounds['coin_mult']와 같은 값.
 // 숫자가 아니면(누락·문자열·NaN) 1.0, 범위 밖이면 끝값으로 자른다(Dart _clamp와 같은 방식).
 const COIN_MULT_MIN = 0.75, COIN_MULT_MAX = 1.25;
@@ -561,6 +651,60 @@ const SAVE_KEY = 'bt_save_v2';
 function todayStr() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate(); }
 function yesterdayStr() { const d = new Date(); d.setDate(d.getDate() - 1); return d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate(); }
 function weekStr() { const d = new Date(); const jan1 = new Date(d.getFullYear(), 0, 1); const w = Math.ceil((((d - jan1) / 86400000) + jan1.getDay() + 1) / 7); return d.getFullYear() + '-W' + w; }
+// ---- #162 F3 날짜 키·시간 가드 (v1·v2 공통, 항상 켜짐) ----
+// dayKey는 0을 채운 현지 날짜(YYYY-MM-DD) — 문자열 비교로 앞뒤를 가린다(예전 todayStr은 0을 안 채워 비교 불가).
+const CLOCK_SKEW_MS = 10 * 60 * 1000;   // NTP 보정으로 시계가 조금 뒤로 가는 것은 허용
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+function dayKeyOf(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function normDay(v) { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v || '')); return m ? m[1] + '-' + pad2(+m[2]) + '-' + pad2(+m[3]) : ''; }
+function dateOfKey(k) { const p = String(k).split('-'); return new Date(+p[0], +p[1] - 1, +p[2], 12); }
+function prevDayKey(k) { const d = dateOfKey(k); d.setDate(d.getDate() - 1); return dayKeyOf(d); }
+// weekStr()과 같은 식·형식('YYYY-Ww') — 기존 세이브의 주간 미션이 업데이트로 초기화되지 않는다.
+function weekOfKey(k) { const d = dateOfKey(k); const jan1 = new Date(d.getFullYear(), 0, 1); const w = Math.ceil((((d - jan1) / 86400000) + jan1.getDay() + 1) / 7); return d.getFullYear() + '-W' + w; }
+// 순수 함수: tg = { maxSeenMs, dayKey }를 갱신하고 차단 사유('clock_back'|'tz_back'|'')를 돌려준다.
+function timeGuardStep(tg, nowMs, today) {
+  if (!(typeof tg.maxSeenMs === 'number' && isFinite(tg.maxSeenMs)) || !normDay(tg.dayKey)) { tg.maxSeenMs = nowMs; tg.dayKey = today; return ''; }
+  if (nowMs < tg.maxSeenMs - CLOCK_SKEW_MS) return 'clock_back';   // 시계 역행: 인정한 날짜 유지
+  if (today < tg.dayKey) return 'tz_back';                         // 서쪽 시간대 이동: 날짜는 뒤로 가지 않음
+  tg.dayKey = today;
+  if (nowMs > tg.maxSeenMs) tg.maxSeenMs = nowMs;
+  return '';
+}
+let _guardLogged = '';
+function currentDayKey() {
+  if (!SAVE.timeGuard || typeof SAVE.timeGuard !== 'object') SAVE.timeGuard = {};
+  const now = Date.now();
+  const why = timeGuardStep(SAVE.timeGuard, now, dayKeyOf(new Date(now)));
+  if (why && _guardLogged !== SAVE.timeGuard.dayKey) {   // 하루 1회만 기록
+    _guardLogged = SAVE.timeGuard.dayKey;
+    logEv('dm_guard_block', { reason: why });
+  }
+  return SAVE.timeGuard.dayKey;
+}
+
+// ---- #162 F1 일일 미션 v2: 쉬움·보통·도전 슬롯, 날짜 해시 시드(같은 날 = 누구나 같은 조합) ----
+const DM_SLOTS = [
+  { reward: 30, pool: [['games', 2], ['games', 3], ['coins', 40]] },
+  { reward: 40, pool: [['depth', 25], ['depth', 35], ['combo', 6], ['coins', 80]] },
+  { reward: 55, pool: [['depth', 50], ['combo', 10], ['games', 6], ['coins', 120]] },
+];
+const DM_FIRST_DAY = [['games', 1], ['depth', 15], ['combo', 5]];   // 그날 첫 생성 시 stats.games == 0
+function dayHash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+// 보상 합계 = round(125 × mult). 누적 반올림으로 슬롯별 반올림 오차가 합계에 쌓이지 않게 한다.
+function dmRewards(mult) {
+  const out = []; let cum = 0, prev = 0;
+  DM_SLOTS.forEach(sl => { cum += sl.reward * mult; const r = Math.round(cum); out.push(r - prev); prev = r; });
+  return out;
+}
+function dmSlotsFor(dk, firstDay, mult) {
+  const rw = dmRewards(mult);
+  return DM_SLOTS.map((sl, i) => {
+    const t = firstDay ? DM_FIRST_DAY[i] : sl.pool[dayHash(dk + '#' + i) % sl.pool.length];
+    return { type: t[0], target: t[1], reward: rw[i], claimed: false };
+  });
+}
+function dmActive() { return RC.dmV2 === true; }
+
 function freshMissions() {
   const pick = a => a[Math.floor(Math.random() * a.length)];
   return [
@@ -769,6 +913,7 @@ function addItem(k, n) { return itemAdd(SAVE, deviceId(), k, n); }
 function useItem(k) { return itemUse(SAVE, deviceId(), k); }
 
 let SAVE = load();
+rolloverDay();   // #162 F4: 시작 시 오늘(가드 적용) 미션 보장
 function load() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) {}
@@ -789,12 +934,12 @@ function load() {
   s.nickname = s.nickname || ('Player' + Math.floor(1000 + Math.random() * 9000));
   s.nickSet = s.nickSet || false;   // 사용자가 직접 닉네임을 정했는지(최초 모달 노출 제어)
   s.linkPrompted = s.linkPrompted || false;   // 계정 연결 권유를 이미 띄웠는지(1회만, 기기 로컬)
-  if (!s.missions || s.missions.date !== todayStr()) {
-    s.missions = { date: todayStr(), defs: freshMissions(), prog: { combo: 0, depth: 0, coins: 0 } };
-  }
-  if (!s.weekly || s.weekly.week !== weekStr()) {
-    s.weekly = { week: weekStr(), defs: freshWeekly(), prog: { games: 0, depth: 0, coins: 0 } };
-  }
+  // #162 F3: 출석 날짜를 0 채운 dayKey로 이관, 시간 가드 초기화(구 세이브는 지금 시각·오늘로 시작).
+  s.daily.last = normDay(s.daily.last);
+  if (!s.timeGuard || typeof s.timeGuard !== 'object') s.timeGuard = {};
+  timeGuardStep(s.timeGuard, Date.now(), dayKeyOf(new Date()));
+  if (s.missions && s.missions.date) s.missions.date = normDay(s.missions.date);
+  // 일일·주간 미션 생성은 SAVE가 만들어진 뒤 rolloverDay()가 한다(자정 갱신과 같은 경로).
   s.stats = s.stats || { games: 0, bestDepth: 0, bestCombo: 0, rages: 0, coinsTotal: 0 };
   s.achvClaimed = s.achvClaimed || {};
   // 시즌 최고점 — 시즌이 바뀌면 자동 리셋.
@@ -805,6 +950,48 @@ function load() {
   return s;
 }
 function save() { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); cloudPushDebounced(); }
+
+// #162 F4 자정 갱신 + F1 v1/v2 전환. 시작·포그라운드 복귀·데일리 열기·판 정산 시작 때 부른다.
+// 날짜가 바뀌었으면 일일(필요하면 주간) 미션을 다시 만든다. 바뀐 게 있으면 true.
+// 저장은 하지 않는다 — 다음 save()에 합쳐진다(쓰기 증가 0). v1 목표는 Math.random이라 저장 전 재시작하면 다시 뽑히는 것은 기존과 같다.
+function rolloverDay() {
+  const dk = currentDayKey();
+  let changed = false;
+  if (!SAVE.missions || SAVE.missions.date !== dk) {
+    const defs = freshMissions();
+    SAVE.missions = { date: dk, defs: defs, prog: { combo: 0, depth: 0, coins: 0, games: 0 } };
+    changed = true;
+  }
+  if (SAVE.missions.prog.games === undefined) SAVE.missions.prog.games = 0;
+  // 롤백(v2 → v1)은 오늘 v1 미션이 이미 있어도 적용 — v2를 쓴 날(dm.day == 오늘)엔 v1 보상을 막는다.
+  if (!dmActive() && SAVE.dm && SAVE.dm.day === dk) SAVE.missions.defs.forEach(m => { if (!m.claimed) { m.claimed = true; changed = true; } });
+  const wk = weekOfKey(dk);
+  if (!SAVE.weekly || SAVE.weekly.week !== wk) {
+    SAVE.weekly = { week: wk, defs: freshWeekly(), prog: { games: 0, depth: 0, coins: 0 } };
+    changed = true;
+  }
+  if (dmActive()) {
+    const dm = SAVE.dm || {};
+    if (dm.v !== 2 || dm.day !== dk) {
+      const first = !SAVE.stats || (SAVE.stats.games || 0) === 0;
+      const slots = dmSlotsFor(dk, first, RC.dmRewardMult);
+      // v1 → v2 같은 날: v1에서 받은 칸은 받은 것으로 둔다(이중 지급 방지)
+      if (SAVE.missions.date === dk) slots.forEach((sl, i) => { if (SAVE.missions.defs[i] && SAVE.missions.defs[i].claimed) sl.claimed = true; });
+      const mp = SAVE.missions.date === dk ? SAVE.missions.prog : {};
+      SAVE.dm = { v: 2, day: dk, slots: slots,
+        prog: { games: mp.games || 0, combo: mp.combo || 0, depth: mp.depth || 0, coins: mp.coins || 0 },
+        bonusDay: dm.bonusDay || '', adBonusDay: dm.adBonusDay || '' };
+      changed = true;
+    }
+  }
+  return changed;
+}
+// 지금 쓰는 일일 미션(v2면 슬롯, 아니면 v1). defs 항목: { type, target, reward, claimed }
+function dailyDefs() { return dmActive() && SAVE.dm && SAVE.dm.v === 2 ? SAVE.dm.slots : SAVE.missions.defs; }
+function dailyProg() { return dmActive() && SAVE.dm && SAVE.dm.v === 2 ? SAVE.dm.prog : SAVE.missions.prog; }
+function dmAllClaimed() { return dmActive() && SAVE.dm && SAVE.dm.v === 2 && SAVE.dm.slots.every(m => m.claimed); }
+function dmBonusClaimable() { return dmAllClaimed() && RC.dmBonus > 0 && SAVE.dm.bonusDay !== SAVE.dm.day; }
+function dmAdAmount() { return Math.round(RC.dmBonus * RC.dmAdMult); }
 
 // ───────────── 클라우드 세이브 (네이티브 전용, Firebase users/{uid}) ─────────────
 // 웹이 진실원본(localStorage). 시작 시 클라우드를 끌어와 병합하고, 이후 변경은
@@ -853,6 +1040,15 @@ async function applyRemoteConfig() {
     if (c) {
       Object.assign(RC, c);
       RC.coinMult = clampCoinMult(c.coinMult);   // #154 Dart 쪽 clamp와 이중 방어
+      // #161·#162 이중 방어: 숫자는 범위로, bool은 정확히 true일 때만 켠다.
+      for (const k in RC_RANGES) RC[k] = clampRc(k, c[k]);
+      RC.dmV2 = c.dmV2 === true;
+      RC.dmAdBonus = c.dmAdBonus === undefined ? true : c.dmAdBonus === true;
+      P.rotatePerScreen = RC.rotatePerScreen;
+      const sr = $('s_rot'), vr = $('v_rot');
+      if (sr) { sr.value = P.rotatePerScreen; vr.textContent = P.rotatePerScreen.toFixed(2); }
+      rolloverDay();   // dm_v2_enabled 전환을 바로 반영(같은 날 이중 지급 방지 규칙 포함)
+      refreshMeta(); if ($('daily').classList.contains('show')) renderDaily();
       P.dangerMax = RC.dangerMax;
       RAGE_COMBO = RC.rageCombo;
       // 튜닝 패널 슬라이더도 원격 값에 맞춰 재동기화(개발용 패널이 거짓말하지 않게)
@@ -1288,6 +1484,8 @@ function gameOver() {
 // 런 정산 (코인·미션·best) — 다시하기/홈 누를 때 1회
 function commitRun() {
   if (committed) return; committed = true;
+  rolloverDay();   // #162 F4: 자정을 넘겨 끝난 판은 정산하는 날의 미션에 넣는다
+  const doneBefore = dailyDefs().map((m, i) => dailyIsDone(i));
   const earned = earnedCoins(coinMult);   // 광고 2배 · 부스터 · 이벤트 배율 포함
   addCoins(earned);
   if (earned > 0) SFX.coin();
@@ -1305,6 +1503,12 @@ function commitRun() {
   pr.combo = Math.max(pr.combo, runMaxCombo);
   pr.depth = Math.max(pr.depth, runDepth);
   pr.coins += earned;
+  pr.games = (pr.games || 0) + 1;   // #162 games 진행도: 정산 1회 = 1판(부활해도 1판)
+  if (SAVE.dm && SAVE.dm.v === 2 && SAVE.dm.day === SAVE.missions.date) {
+    const dp = SAVE.dm.prog;
+    dp.combo = Math.max(dp.combo, runMaxCombo); dp.depth = Math.max(dp.depth, runDepth);
+    dp.coins += earned; dp.games += 1;
+  }
   // 주간 진행
   const wp = SAVE.weekly.prog;
   wp.games += 1; wp.depth = Math.max(wp.depth, runDepth); wp.coins += earned;
@@ -1313,6 +1517,15 @@ function commitRun() {
   st.games += 1; st.bestDepth = Math.max(st.bestDepth, runDepth);
   st.bestCombo = Math.max(st.bestCombo, runMaxCombo); st.coinsTotal += earned;
   SAVE.runsSinceAd = (SAVE.runsSinceAd || 0) + 1;   // 전면광고 빈도 판단용
+  // #162 F6: 이번 판으로 새로 달성한 일일 미션 → 토스트 1회 + dm_complete (게임 오버 화면엔 버튼을 추가하지 않는다)
+  let newly = 0;
+  dailyDefs().forEach((m, i) => {
+    if (!doneBefore[i] && dailyIsDone(i) && !m.claimed) {
+      newly++;
+      logEv('dm_complete', { slot: i, type: m.type, target: m.target, games_today: dailyProg().games || 0, v: dmActive() ? 2 : 1 });
+    }
+  });
+  if (newly > 0) toast(L('Mission complete! Claim it in Daily', '미션 완료! 데일리에서 받으세요'));
   save();
   refreshMeta();
 }
@@ -1351,7 +1564,7 @@ function reviveWithItem() {
 // · pointercancel(제스처 내비·가장자리 스와이프·멀티터치)·blur에서 드래그를 끝낸다 — 다음 터치가 깨끗이 다시 시작된다.
 let dragging = false, lastX = 0, dragId = null;
 function onDown(x, id) { audioInit(); dragging = true; dragId = id; lastX = x; if (state === 'playing' && !started) { started = true; elHint.classList.remove('show'); } }
-function onMove(x, id) { if (!dragging || id !== dragId || state !== 'playing') return; const dx = x - lastX; lastX = x; tower.rotation.y += dx * P.rotateSpeed; }
+function onMove(x, id) { if (!dragging || id !== dragId || state !== 'playing') return; const dx = x - lastX; lastX = x; tower.rotation.y += rotationFor(dx); }
 function onUp(e) { if (e && e.pointerId !== undefined && e.pointerId !== dragId) return; dragging = false; dragId = null; }
 renderer.domElement.style.touchAction = 'none';
 renderer.domElement.addEventListener('pointerdown', e => { if (!dragging || e.isPrimary) onDown(e.clientX, e.pointerId); });
@@ -1494,6 +1707,8 @@ function animate(now) {
 }
 
 addEventListener('resize', () => {
+  // #161 A: 기준 폭만 다시 계산 — 이미 돈 각도는 그대로라 회전 도중 resize에도 타워가 튀지 않는다.
+  refW = calcRefW(innerWidth);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   composer.setSize(innerWidth, innerHeight);
@@ -1566,14 +1781,18 @@ function refreshMeta() {
   $('dailyCoins').textContent = '🪙 ' + c;
   $('homeBest').textContent = 'BEST ' + SAVE.best;
   // 데일리 뱃지: 받을 수 있는 출석/일일/주간/업적 보상 수
-  const canDaily = SAVE.daily.last !== todayStr();
-  const claimable = SAVE.missions.defs.filter((m, i) => missionDone(i) && !m.claimed).length
+  const canDaily = normDay(SAVE.daily.last) < currentDayKey();
+  const claimable = dailyDefs().filter((m, i) => dailyIsDone(i) && !m.claimed).length
+    + (dmBonusClaimable() ? 1 : 0)   // #162 F6: 완료 보너스 1. 광고 보너스는 배지에 세지 않는다(광고 유도 금지)
     + SAVE.weekly.defs.filter((m, i) => weeklyDone(i) && !m.claimed).length
     + ACHIEVEMENTS.filter(a => achvVal(a) >= a.target && !SAVE.achvClaimed[a.id]).length;
   const n = (canDaily ? 1 : 0) + claimable;
   $('dailyBadge').textContent = n > 0 ? n : '';
   $('dailyBadge').style.display = n > 0 ? '' : 'none';
+  // #161 B-3: 높이 600px 이하에서 "게임 방법"은 2판째부터 접힘(첫 실행은 펼침). 사용자가 직접 펼치면 그대로 둔다.
+  const ht = $('howto'); if (ht && !_howtoTouched) ht.classList.toggle('fold', (SAVE.stats.games || 0) > 0);
 }
+let _howtoTouched = false;
 
 // ----- 상점 -----
 let shopCat = 'skin';
@@ -1697,7 +1916,23 @@ const MLABELS = {
   coins: L('Collect coins:', '코인 모으기'),
   games: L('Play games:', '플레이 횟수'),
 };
-function missionDone(i) { const m = SAVE.missions.defs[i], pr = SAVE.missions.prog; return pr[m.type] >= m.target; }
+function missionDone(i) { const m = SAVE.missions.defs[i], pr = SAVE.missions.prog; return (pr[m.type] || 0) >= m.target; }
+function dailyIsDone(i) { const m = dailyDefs()[i], pr = dailyProg(); return (pr[m.type] || 0) >= m.target; }
+// #162 문구: 남은 시간 "5h 12m" / "5시간 12분", 1시간 미만이면 "12m" / "12분"
+function fmtLeft(ms) {
+  const mins = Math.max(1, Math.ceil(ms / 60000)), h = Math.floor(mins / 60), m = mins % 60;
+  return h > 0 ? L(h + 'h ' + m + 'm', h + '시간 ' + m + '분') : L(m + 'm', m + '분');
+}
+function msToNextDay(dk) { const d = dateOfKey(dk); d.setHours(24, 0, 0, 0); return d - Date.now(); }
+function resetInText() { const t = fmtLeft(msToNextDay(currentDayKey())); return L('New in ' + t, t + ' 후 새 미션'); }
+const DM_SLOT_LABEL = [L('EASY', '쉬움'), L('NORMAL', '보통'), L('HARD', '도전')];
+function dmMissionTitle(m) {
+  const n = m.target;
+  if (m.type === 'games') return L('Play ' + n + ' games', n + '판 플레이');
+  if (m.type === 'depth') return L('Reach depth ' + n, '깊이 ' + n + ' 도달');
+  if (m.type === 'combo') return L(n + ' combo in one run', '한 판 ' + n + ' 콤보');
+  return L('Collect ' + n + ' coins', '코인 ' + n + '개 모으기');
+}
 function weeklyDone(i) { const m = SAVE.weekly.defs[i], pr = SAVE.weekly.prog; return pr[m.type] >= m.target; }
 function achvVal(a) { return a.stat === 'skins' ? SAVE.ownedSkins.length : (SAVE.stats[a.stat] || 0); }
 
@@ -1715,13 +1950,77 @@ function missionRow(title, cur, target, claimed, rewardLabel, claimable, onClaim
   else act.innerHTML = '<span class="reward">' + rewardLabel + '</span>';
   return row;
 }
+// #162 F2 완료 보너스 + 선택형 광고 보너스. 3개를 다 받기 전에는 안내 한 줄만(광고 버튼 없음).
+let _dmAdOfferDay = '';
+function renderDmBonus(list) {
+  if (RC.dmBonus <= 0) return;   // dm_bonus_coins = 0 → 카드 숨김
+  const dm = SAVE.dm, dk = dm.day;
+  if (!dmAllClaimed()) { list.insertAdjacentHTML('beforeend', '<div class="dmhint">' + L('Complete all 3 for a bonus', '3개를 모두 완료하면 보너스') + '</div>'); return; }
+  const card = document.createElement('div'); card.className = 'dmbonus'; card.id = 'dmBonusCard';
+  card.innerHTML = '<div class="bt">' + L('All missions complete!', '오늘 미션 완료!') + '</div>';
+  list.appendChild(card);
+  if (dm.bonusDay !== dk) {
+    const b = document.createElement('button'); b.className = 'btn dmBtn'; b.id = 'dmBonusBtn';
+    b.textContent = L('Claim bonus +' + RC.dmBonus, '보너스 받기 +' + RC.dmBonus);
+    b.onclick = () => {
+      if (SAVE.dm.day !== dk || SAVE.dm.bonusDay === dk || !dmAllClaimed()) return;   // 하루 1회
+      const n = RC.dmBonus;
+      SAVE.dm.bonusDay = dk; addCoins(n); save();
+      SFX.coin(); toast(L('+' + n + ' 🪙 bonus!', '+' + n + ' 🪙 보너스!'));
+      logEv('dm_bonus_claim', { coins: n });
+      renderMissions(); refreshMeta();
+    };
+    card.appendChild(b);
+    return;
+  }
+  const note = (t) => { const d = document.createElement('div'); d.className = 'dmnote'; d.textContent = t; return d; };
+  card.appendChild(note(L('Bonus claimed', '보너스 받음')));
+  if (dm.adBonusDay === dk) { card.appendChild(note(L('Extra bonus claimed', '추가 보너스 받음'))); return; }
+  const amt = dmAdAmount();
+  if (!RC.dmAdBonus || amt <= 0) return;
+  const b = document.createElement('button'); b.className = 'btn ad dmBtn'; b.id = 'dmAdBtn'; b.style.display = 'none';
+  b.textContent = L('▶ Watch ad for +' + amt + ' more', '▶ 광고 보고 +' + amt + ' 더 받기');
+  const na = note(L('No ad available right now', '지금은 광고를 불러올 수 없어요')); na.id = 'dmAdNa'; na.style.display = 'none';
+  card.appendChild(b); card.appendChild(na);
+  const reveal = (ready) => {
+    if (!card.isConnected) return;
+    b.style.display = ready ? '' : 'none'; na.style.display = ready ? 'none' : '';
+    if (ready && _dmAdOfferDay !== dk) { _dmAdOfferDay = dk; logEv('dm_ad_offer', {}); }
+  };
+  // 광고가 준비됐을 때만 버튼을 보인다(게임 오버 광고 버튼과 같은 원칙). 브라우저는 목업 광고.
+  if (nativeBridge()) {
+    try { window.flutter_inappwebview.callHandler('isRewardedReady').then(r => reveal(r === true)).catch(() => reveal(false)); } catch (e) { reveal(false); }
+  } else reveal(true);
+  b.onclick = () => {
+    if (SAVE.dm.day !== dk || SAVE.dm.bonusDay !== dk || SAVE.dm.adBonusDay === dk) return;
+    showAdGuarded(() => {
+      // 결과 true일 때만, 하루 1회(중복 콜백 방어)
+      if (SAVE.dm.day !== dk || SAVE.dm.adBonusDay === dk) return;
+      SAVE.dm.adBonusDay = dk; addCoins(amt); save();
+      SFX.coin(); toast(L('+' + amt + ' 🪙 bonus!', '+' + amt + ' 🪙 보너스!'));
+      logEv('dm_ad_result', { result: 'earned', coins: amt });
+      renderMissions(); refreshMeta();
+    }, (res) => {
+      if (res === 'noad') { b.style.display = 'none'; na.style.display = ''; logEv('dm_ad_result', { result: 'noad', coins: 0 }); }
+      else { toast(L('Watch the full ad to get the extra bonus', '광고를 끝까지 봐야 추가 보너스를 받아요')); logEv('dm_ad_result', { result: 'cancel', coins: 0 }); }
+    }, 'daily_bonus');
+  };
+}
 function renderMissions() {
   const list = $('missionList'); list.innerHTML = '';
 
-  list.insertAdjacentHTML('beforeend', '<div class="msec">' + L('Daily Missions', '오늘의 미션') + '<span class="sub">' + L('Resets daily', '매일 초기화') + '</span></div>');
-  SAVE.missions.defs.forEach((m, i) => list.appendChild(missionRow(
-    MLABELS[m.type] + ' ' + m.target, SAVE.missions.prog[m.type], m.target, m.claimed, '+' + m.reward + ' 🪙', missionDone(i) && !m.claimed,
-    () => { if (missionDone(i) && !m.claimed) { m.claimed = true; addCoins(m.reward); save(); renderMissions(); refreshMeta(); SFX.coin(); toast('+' + m.reward + L(' 🪙 earned!', ' 🪙 획득!')); logEv('mission_claim', { type: 'daily' }); askNotifPermissionOnce(); } })));
+  // #162 F4: v1·v2 모두 "새 미션까지 남은 시간" 표시(1분마다 갱신 — dailyTick)
+  const v2 = dmActive() && SAVE.dm && SAVE.dm.v === 2;
+  list.insertAdjacentHTML('beforeend', '<div class="msec">' + (v2 ? L("Today's Missions", '오늘의 미션') : L('Daily Missions', '오늘의 미션')) + '<span class="sub" id="dmReset">' + resetInText() + '</span></div>');
+  if (v2) renderDmBonus(list);
+  const defs = dailyDefs(), prog = dailyProg();
+  defs.forEach((m, i) => {
+    const row = missionRow(
+      v2 ? dmMissionTitle(m) : MLABELS[m.type] + ' ' + m.target, prog[m.type] || 0, m.target, m.claimed, '+' + m.reward + ' 🪙', dailyIsDone(i) && !m.claimed,
+      () => { if (dailyDefs()[i] === m && dailyIsDone(i) && !m.claimed) { m.claimed = true; addCoins(m.reward); save(); renderMissions(); refreshMeta(); SFX.coin(); toast('+' + m.reward + L(' 🪙 earned!', ' 🪙 획득!')); logEv('mission_claim', { type: 'daily', slot: i, v: v2 ? 2 : 1 }); askNotifPermissionOnce(); } });
+    if (v2) row.querySelector('.mt').insertAdjacentHTML('afterbegin', '<span class="slot s' + i + '">' + DM_SLOT_LABEL[i] + '</span>');
+    list.appendChild(row);
+  });
 
   list.insertAdjacentHTML('beforeend', '<div class="msec">' + L('Weekly Missions', '주간 미션') + '<span class="sub">' + L('Resets weekly', '매주 초기화') + '</span></div>');
   SAVE.weekly.defs.forEach((m, i) => list.appendChild(missionRow(
@@ -1755,7 +2054,8 @@ function rewardShort(rw) {
 
 // ----- 데일리 출석 -----
 function renderDaily() {
-  const canClaim = SAVE.daily.last !== todayStr();
+  rolloverDay();   // #162 F4: 데일리를 열 때 날짜 재확인
+  const canClaim = normDay(SAVE.daily.last) < currentDayKey();   // F3: 가드된 날짜 기준(시계를 되돌려도 다시 못 받음)
   const streak = SAVE.daily.streak, todayIdx = streak % 7;
   $('dailyStreak').textContent = L('🔥 ' + streak + '-day streak', '🔥 연속 출석 ' + streak + '일');
   const grid = $('dayGrid'); grid.innerHTML = '';
@@ -1773,11 +2073,13 @@ function renderDaily() {
   renderMissions();
 }
 $('claimDaily').onclick = () => {
-  if (SAVE.daily.last === todayStr()) return;
-  if (SAVE.daily.last !== yesterdayStr()) SAVE.daily.streak = 0;   // 연속 끊김 → 리셋
+  const dk = currentDayKey();
+  SAVE.daily.last = normDay(SAVE.daily.last);
+  if (SAVE.daily.last >= dk) return;   // 오늘(또는 시계를 앞당겨 미리) 받음
+  if (SAVE.daily.last !== prevDayKey(dk)) SAVE.daily.streak = 0;   // 연속 끊김 → 리셋
   const rw = DAILY_REWARDS[SAVE.daily.streak % 7];
   applyReward(rw);
-  SAVE.daily.streak += 1; SAVE.daily.last = todayStr();
+  SAVE.daily.streak += 1; SAVE.daily.last = dk;
   save(); renderDaily(); refreshMeta(); SFX.coin(); toast(rewardText(rw) + L(' — checked in!', ' 출석 완료!'));
   logEv('daily_claim', { day: SAVE.daily.streak });
   askNotifPermissionOnce();   // 보상을 막 받은 지금이 알림 권한 요청 적기
@@ -2182,7 +2484,24 @@ async function renderRank(opts) {
 // ---- 이벤트 바인딩 ----
 $('playBtn').onclick = () => { audioInit(); SFX.ui(); startGame(); };
 $('tabShop').onclick = () => { audioInit(); SFX.ui(); refreshMeta(); renderShop(); showScreen('shop'); };
-$('tabDaily').onclick = () => { audioInit(); SFX.ui(); renderDaily(); showScreen('daily'); };
+$('tabDaily').onclick = () => {
+  audioInit(); SFX.ui(); renderDaily(); showScreen('daily');
+  const v2 = dmActive() && SAVE.dm && SAVE.dm.v === 2;
+  logEv('dm_view', { v: v2 ? 2 : 1, done: dailyDefs().filter((m, i) => dailyIsDone(i)).length,
+    claimable: dailyDefs().filter((m, i) => dailyIsDone(i) && !m.claimed).length + (dmBonusClaimable() ? 1 : 0) });
+};
+// #162 F4: 데일리 화면이 열려 있는 동안 1분마다 남은 시간 갱신, 날짜가 바뀌면 다시 그린다.
+setInterval(() => {
+  if (!$('daily').classList.contains('show')) return;
+  if (rolloverDay()) { renderDaily(); refreshMeta(); return; }
+  const r = $('dmReset'); if (r) r.textContent = resetInText();
+}, 60000);
+// #161 B-3: "게임 방법" 제목 줄을 누르면 접기/펼치기(높이 600px 이하에서만 보이는 동작)
+$('howtoHead').onclick = () => { _howtoTouched = true; $('howto').classList.toggle('fold'); };
+// #161 A2: 계정 모달 드래그 감도 3단계 — 바로 적용, 기기 로컬 저장
+function renderSens() { document.querySelectorAll('#sensTabs .shoptab').forEach(t => t.classList.toggle('active', t.dataset.sens === sensLevel())); }
+document.querySelectorAll('#sensTabs .shoptab').forEach(t => { t.onclick = () => { setSensLevel(t.dataset.sens); renderSens(); SFX.ui(); }; });
+renderSens();
 $('tabRank').onclick = () => {
   audioInit(); SFX.ui();
   // Remote Config로 시즌을 끄면 탭을 숨기고 전체 랭킹으로 되돌린다
@@ -2269,6 +2588,8 @@ function onHidden() {
   else if (state === 'over' && !adInFlight) commitRun();
 }
 function onVisible() {
+  // #162 F4: 포그라운드 복귀 시 날짜 재확인(자정을 넘겨 켜 둔 경우 출석·미션을 같은 날짜로)
+  if (rolloverDay()) { refreshMeta(); if ($('daily').classList.contains('show')) renderDaily(); }
   // 숨어 있는 동안 정산됐다면 코인2배는 더 이상 의미가 없다
   if (state === 'over' && committed) $('doubleBtn').disabled = true;
   if (!pausedByHide) return;
@@ -2292,7 +2613,7 @@ function bindSlider(id, key, fmt) {
 }
 bindSlider('grav', 'gravity', x => x.toFixed(0));
 bindSlider('bounce', 'bounce', x => x.toFixed(1));
-bindSlider('rot', 'rotateSpeed', x => x.toFixed(3));
+bindSlider('rot', 'rotatePerScreen', x => x.toFixed(2));
 bindSlider('danger', 'dangerMax', x => x.toFixed(2));
 bindSlider('gap', 'ringSpacing', x => x.toFixed(1));
 
