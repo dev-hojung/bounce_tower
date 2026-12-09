@@ -17,6 +17,17 @@ Map<String, Object> rewardedPreloadParams([
   Map<String, Object> extra = const {},
 ]) => {'format': 'rewarded', 'placement': kRewardedPreloadPlacement, ...extra};
 
+/// 전면 광고를 건너뛴 사유 중 [AdSkipReason]에 없는 것 (업무 #272).
+/// `ad_policy.dart`는 Strike Log와 같은 내용을 유지해야 하므로 enum을 넓히지 않는다.
+const String kSkipAdFree = 'ad_free';
+const String kSkipShowFailed = 'show_failed';
+
+/// `maybeShowInterstitial` 반환값 (웹 브리지로 그대로 넘어간다).
+/// - 노출: `{'shown': true}`
+/// - 미노출: `{'shown': false, 'reason': <code>}`
+Map<String, Object> interstitialResult({required bool shown, String? reason}) =>
+    shown ? {'shown': true} : {'shown': false, 'reason': reason ?? 'unknown'};
+
 /// 보상형 광고 show 1회의 보상 획득 상태 (업무 #165).
 ///
 /// show를 호출할 때마다 새로 만든다. `onUserEarnedReward`가 같은 show에서
@@ -165,36 +176,48 @@ class AdManager {
     );
   }
 
-  /// 정책 게이트를 통과하면 전면 광고를 노출한다.
+  /// 정책 게이트를 통과하면 전면 광고를 노출하고, **노출 여부**를 돌려준다(#272).
   ///
-  /// 반환 Future는 **광고가 닫힌 뒤** 완료된다. 노출하지 않은 경우에는 즉시 완료.
-  /// 웹은 이걸 기다렸다가 다음 판을 시작해야 광고가 진행 중인 게임을 덮지 않는다.
+  /// - `{'shown': true}`: 광고가 떠서 닫혔다. 반환 Future는 **광고가 닫힌 뒤** 완료된다.
+  /// - `{'shown': false, 'reason': ...}`: 띄우지 않았다(즉시 완료).
+  ///   reason = `ad_free`·`first_session`·`cooldown`·`not_loaded`·`show_failed`.
+  /// 웹은 `shown === true`일 때만 판수 카운터(`runsSinceAd`)를 0으로 만든다.
   /// 판수 기반 빈도(첫 N판 무광고, M판마다 1회)는 웹이 먼저 판단하고, 여기서는
   /// 세션·시간 규칙을 최종적으로 건다.
-  Future<void> maybeShowInterstitial({String placement = 'game_over'}) async {
-    if (adFree) return;
+  Future<Map<String, Object>> maybeShowInterstitial({
+    String placement = 'game_over',
+  }) async {
+    if (adFree) {
+      log.log('ad_skipped', {
+        'format': 'interstitial',
+        'placement': placement,
+        'reason': kSkipAdFree,
+      });
+      return interstitialResult(shown: false, reason: kSkipAdFree);
+    }
     final p = policy;
     final ad = _interstitial;
     final reason = p == null
         ? AdSkipReason.firstSession
         : await p.checkInterstitial(loaded: ad != null);
     if (reason != null || ad == null) {
+      final code = (reason ?? AdSkipReason.notLoaded).code;
       log.log('ad_skipped', {
         'format': 'interstitial',
         'placement': placement,
-        'reason': (reason ?? AdSkipReason.notLoaded).code,
+        'reason': code,
       });
       if (ad == null) _loadInterstitial();
-      return;
+      return interstitialResult(shown: false, reason: code);
     }
     _interstitial = null; // 아래 콜백에서 재로드
 
-    final completer = Completer<void>();
-    void finish(InterstitialAd a) {
+    final completer = Completer<Map<String, Object>>();
+    void finish(InterstitialAd a, Map<String, Object> result) {
       a.dispose();
       onFullscreenHide?.call();
       _loadInterstitial(); // 다음 노출 대비 재로드
-      if (!completer.isCompleted) completer.complete();
+      if (!completer.isCompleted) completer.complete(result);
     }
 
     ad.fullScreenContentCallback = FullScreenContentCallback(
@@ -202,7 +225,7 @@ class AdManager {
           'ad_impression', {'format': 'interstitial', 'placement': placement}),
       onAdDismissedFullScreenContent: (a) {
         p!.recordFullscreenClosed();
-        finish(a);
+        finish(a, interstitialResult(shown: true));
       },
       onAdFailedToShowFullScreenContent: (a, err) {
         log.log('ad_show_failed', {
@@ -210,7 +233,7 @@ class AdManager {
           'placement': placement,
           'error_code': err.code,
         });
-        finish(a);
+        finish(a, interstitialResult(shown: false, reason: kSkipShowFailed));
       },
     );
     onFullscreenShow?.call();

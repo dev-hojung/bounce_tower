@@ -125,7 +125,7 @@ void main() {
     test('AC8 전면 광고 로드 이벤트는 game_over 그대로', () {
       final b = body(
         'void _loadInterstitial()',
-        'Future<void> maybeShowInterstitial',
+        'Future<Map<String, Object>> maybeShowInterstitial', // #272 반환형 변경
       );
       expect("'placement': 'game_over'".allMatches(b).length, 3);
     });
