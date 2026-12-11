@@ -28,6 +28,7 @@ PRD 3.3은 `runId`가 붙은 새 메시지(`game_over`, `continue_granted`, `res
 | JS→Flutter | `privacyOptionsRequired` | → `bool` | UMP 동의 대상 지역이면 계정 모달에 "광고 개인정보 설정" 노출 |
 | JS→Flutter | `showPrivacyOptions` | → `null` | UMP 동의 다시 설정 폼 |
 | JS→Flutter | `logEvent` | `name, params` | `continue_offered` / `continue_used` / `continue_declined` 등 |
+| JS→Flutter | `setUserProp` (#338) | `name, value` → `null` | Analytics 사용자 속성. **허용 목록만** 처리(`dm_variant`: `v1`\|`v2`, `AnalyticsService.allowedUserProps`). 목록 밖·Firebase 꺼짐·예외는 조용히 무시. 웹 `syncDmVariant()`가 RC 적용 뒤 값이 바뀔 때만 보낸다 |
 | Flutter→JS | `window.btAdPause()` | — | 오디오 suspend, 플레이 중이면 `paused` |
 | Flutter→JS | `window.btAdResume()` | — | 오디오 resume, 광고 때문에 멈춘 경우만 `playing` 복귀 |
 

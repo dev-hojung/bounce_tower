@@ -106,7 +106,7 @@ void main() {
         final body = block(fn, '\nfunction ');
         expect(body, contains('save();'), reason: fn);
         expect(body, contains('balance_after: SAVE.coins'), reason: fn);
-        expect(body, contains('tier: tierOf('), reason: fn);
+        expect(body, contains('tier: shopTierOf('), reason: fn);
       }
       expect(html, isNot(contains('cloudPushNow')));
     });

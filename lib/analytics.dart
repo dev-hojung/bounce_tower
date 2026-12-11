@@ -62,6 +62,31 @@ class AnalyticsService {
     }
   }
 
+  /// #338 웹이 보낼 수 있는 사용자 속성 허용 목록(이름 → 허용 값).
+  /// 개인정보가 섞이지 않게 **고정된 값만** 받는다. 목록 밖은 조용히 무시한다.
+  static const Map<String, Set<String>> allowedUserProps = {
+    'dm_variant': {'v1', 'v2'}, // 일일 미션 v1/v2 집단 비교용
+  };
+
+  /// 허용 목록 검사(순수 함수 — 테스트용으로 공개).
+  static bool isAllowedUserProp(Object? name, Object? value) {
+    if (name is! String || value is! String) return false;
+    final vals = allowedUserProps[name];
+    return vals != null && vals.contains(value);
+  }
+
+  /// 웹(JS)에서 넘어온 사용자 속성을 설정한다. 허용 목록 밖이거나
+  /// Firebase가 꺼져 있거나 SDK 예외가 나면 조용히 무시한다.
+  Future<void> setUserProperty(Object? name, Object? value) async {
+    final a = _analytics;
+    if (!enabled || a == null || !isAllowedUserProp(name, value)) return;
+    try {
+      await a.setUserProperty(name: name as String, value: value as String);
+    } catch (_) {
+      // 기록 실패는 무시 — 게임 흐름에 영향 없음
+    }
+  }
+
   static final RegExp _nameRe = RegExp(r'^[A-Za-z][A-Za-z0-9_]{0,39}$');
   static bool _validName(String s) => _nameRe.hasMatch(s);
 }

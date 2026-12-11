@@ -1048,6 +1048,7 @@ async function applyRemoteConfig() {
       const sr = $('s_rot'), vr = $('v_rot');
       if (sr) { sr.value = P.rotatePerScreen; vr.textContent = P.rotatePerScreen.toFixed(2); }
       rolloverDay();   // dm_v2_enabled 전환을 바로 반영(같은 날 이중 지급 방지 규칙 포함)
+      syncDmVariant(); // #338 v1/v2 집단 구분 사용자 속성(같은 값은 다시 안 보냄)
       refreshMeta(); if ($('daily').classList.contains('show')) renderDaily();
       P.dangerMax = RC.dangerMax;
       RAGE_COMBO = RC.rageCombo;
@@ -1058,6 +1059,18 @@ async function applyRemoteConfig() {
     }
     await new Promise(r => setTimeout(r, 500));
   }
+  syncDmVariant();   // RC를 끝내 못 받아도(기본값=v1) 집단 값은 남긴다
+}
+// #338 일일 미션 v1/v2 집단 구분 — Analytics 사용자 속성 dm_variant. 네이티브가 아니면 no-op.
+// Dart는 허용 목록(dm_variant: v1|v2)만 받는다. 개인정보 없음.
+let _dmVariantSent = null;
+function dmVariant() { return dmActive() && SAVE.dm && SAVE.dm.v === 2 ? 'v2' : 'v1'; }
+function syncDmVariant() {
+  if (!nativeBridge()) return;
+  const v = dmVariant();
+  if (v === _dmVariantSent) return;
+  _dmVariantSent = v;
+  try { Promise.resolve(window.flutter_inappwebview.callHandler('setUserProp', 'dm_variant', v)).catch(() => {}); } catch (e) {}
 }
 async function cloudSyncOnStart() {
   if (!nativeBridge()) { _cloudReady = true; return; }
@@ -1880,9 +1893,9 @@ function onSkinTap(sk) {
   } else if (spendCoins(sk.price)) {   // #154 원장 차감(잔액 부족이면 false, 아무것도 안 바뀜)
     SAVE.ownedSkins.push(sk.id); SAVE.equipped = sk.id;
     save(); setRage(false); renderShop(); refreshMeta(); toast(L(sk.name + ' bought & equipped!', sk.name + ' 구매 & 장착!'));
-    logEv('shop_buy', { item: sk.id, kind: 'skin', price: sk.price, balance_after: SAVE.coins, tier: tierOf(sk) });
+    logEv('shop_buy', { item: sk.id, kind: 'skin', price: sk.price, balance_after: SAVE.coins, tier: shopTierOf(sk) });
     queueLinkPrompt('shop');
-  } else { toast(notEnoughCoins(sk.price)); }
+  } else { toast(notEnoughCoins(sk.price)); logBuyFail(sk, 'skin'); }
 }
 function onBuyEquip(kind, it) {
   const ownedArr = kind === 'trail' ? SAVE.ownedTrails : SAVE.ownedThemes;
@@ -1892,20 +1905,22 @@ function onBuyEquip(kind, it) {
   } else if (spendCoins(it.price)) {
     ownedArr.push(it.id); setEq(it.id); save();
     if (kind === 'theme') applyTheme(); renderShop(); refreshMeta(); toast(L(it.name + ' bought & equipped!', it.name + ' 구매 & 장착!'));
-    logEv('shop_buy', { item: it.id, kind: kind, price: it.price, balance_after: SAVE.coins, tier: tierOf(it) });
+    logEv('shop_buy', { item: it.id, kind: kind, price: it.price, balance_after: SAVE.coins, tier: shopTierOf(it) });
     queueLinkPrompt('shop');
-  } else { toast(notEnoughCoins(it.price)); }
+  } else { toast(notEnoughCoins(it.price)); logBuyFail(it, kind); }
 }
 // (🪙 가격) 묶음이 줄바꿈으로 갈라지지 않게 NBSP를 쓴다(#54 en 캡처에서 "(🪙 / 120)"로 끊김).
 // #154 경제 측정용 구분값(개인정보 없음): MASTER 수집품이면 'master', 그 외(기본 수집품·소모품) 'base'
-function tierOf(x) { return x && x.master ? 'master' : 'base'; }
+function shopTierOf(x) { return x && x.master ? 'master' : 'base'; }
 function notEnoughCoins(price) { return L('Not enough coins (🪙 ' + price + ')', '코인이 부족해요 (🪙 ' + price + ')'); }
+// #338 상점 전환 퍼널: 코인 부족으로 구매가 안 된 경우(시즌 잠김은 구매 실패가 아니라 기록 안 함)
+function logBuyFail(x, kind) { logEv('shop_buy_fail', { item: x.id, kind: kind, price: x.price, balance: SAVE.coins, tier: shopTierOf(x) }); }
 function onBuyItem(it) {
-  if (!spendCoins(it.price)) { toast(notEnoughCoins(it.price)); return; }
+  if (!spendCoins(it.price)) { toast(notEnoughCoins(it.price)); logBuyFail(it, 'item'); return; }
   addItem(it.id, it.id === 'booster' ? BOOSTER_PACK_RUNS : 1);
   save(); renderShop(); refreshMeta();
   toast(L(it.name + ' purchased!', it.name + ' 구매!'));
-  logEv('shop_buy', { item: it.id, kind: 'item', price: it.price, balance_after: SAVE.coins, tier: tierOf(it) });
+  logEv('shop_buy', { item: it.id, kind: 'item', price: it.price, balance_after: SAVE.coins, tier: shopTierOf(it) });
   queueLinkPrompt('shop');
 }
 
@@ -2489,7 +2504,7 @@ async function renderRank(opts) {
 
 // ---- 이벤트 바인딩 ----
 $('playBtn').onclick = () => { audioInit(); SFX.ui(); startGame(); };
-$('tabShop').onclick = () => { audioInit(); SFX.ui(); refreshMeta(); renderShop(); showScreen('shop'); };
+$('tabShop').onclick = () => { audioInit(); SFX.ui(); refreshMeta(); renderShop(); showScreen('shop'); logEv('shop_open', { balance: SAVE.coins }); };
 $('tabDaily').onclick = () => {
   audioInit(); SFX.ui(); renderDaily(); showScreen('daily');
   const v2 = dmActive() && SAVE.dm && SAVE.dm.v === 2;

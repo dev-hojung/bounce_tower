@@ -328,6 +328,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               },
             );
 
+            // #338 사용자 속성 — callHandler('setUserProp', 'dm_variant', 'v1'|'v2')
+            // 허용 목록(AnalyticsService.allowedUserProps) 밖은 조용히 무시한다.
+            controller.addJavaScriptHandler(
+              handlerName: 'setUserProp',
+              callback: (args) {
+                if (args.length < 2) return null;
+                _analytics.setUserProperty(args[0], args[1]);
+                return null;
+              },
+            );
+
             // Remote Config 밸런스 값 — callHandler('getRemoteConfig')
             // 미설정/오프라인이어도 기본값이 담겨 항상 유효한 맵을 반환한다.
             controller.addJavaScriptHandler(
