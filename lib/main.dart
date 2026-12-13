@@ -168,6 +168,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     try {
       await NotificationService.init();
       await NotificationService.scheduleReminders();
+      await NotificationService.debugDumpPending('start');
     } catch (_) {/* 알림 실패는 게임 동작에 영향 없음 */}
 
     // 계정(익명) + 랭킹 (Firebase 미설정이면 자동 비활성 → 목업 랭킹 유지)
@@ -312,6 +313,20 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             controller.addJavaScriptHandler(
               handlerName: 'requestNotificationPermission',
               callback: (args) => NotificationService.requestPermission(),
+            );
+
+            // #368 출석 동기화 — callHandler('dailyClaimed', 'YYYY-MM-DD') → bool
+            // 웹이 출석 지급 직후·시작 동기화·클라우드 병합 뒤 SAVE.daily.last를 보낸다.
+            // 네이티브는 저장(bt_daily_last)하고 19시 출석 알림(id 100~113)만 다시 예약 →
+            // 이미 받은 날에는 19시 알림이 가지 않는다. 형식이 깨진 값은 false(변화 없음).
+            controller.addJavaScriptHandler(
+              handlerName: 'dailyClaimed',
+              callback: (args) async {
+                final ok = await NotificationService.onDailyClaimed(
+                    args.isNotEmpty ? args[0] : null);
+                await NotificationService.debugDumpPending('dailyClaimed');
+                return ok;
+              },
             );
 
             // 지표 — callHandler('logEvent', 'game_over', { score: 12, ... })

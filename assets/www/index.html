@@ -660,6 +660,23 @@ function normDay(v) { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v ||
 function dateOfKey(k) { const p = String(k).split('-'); return new Date(+p[0], +p[1] - 1, +p[2], 12); }
 function prevDayKey(k) { const d = dateOfKey(k); d.setDate(d.getDate() - 1); return dayKeyOf(d); }
 // weekStr()과 같은 식·형식('YYYY-Ww') — 기존 세이브의 주간 미션이 업데이트로 초기화되지 않는다.
+// #367-DAILY-BEGIN 출석 연속일수 순수 함수(표시·지급·클라우드 병합이 같은 규칙을 쓴다)
+// 표시·다음 보상용 연속일수: 마지막 수령일이 어제 이후(오늘·어제·시계를 앞당겨 받은 미래)면 유지, 그 밖(끊김·첫 실행)은 0.
+function dailyEffStreak(d, today) {
+  const last = normDay(d && d.last), s = d && Number.isInteger(d.streak) && d.streak > 0 ? d.streak : 0;
+  return last && last >= prevDayKey(today) ? s : 0;
+}
+// 클라우드 daily 병합: (last, streak) 한 쌍을 통째로 고른다(값을 섞지 않음). last가 늦은 쌍, 같으면 streak 큰 쌍.
+// 깨진 값·이 기기 오늘보다 미래인 클라우드 값은 무시(앞당긴 시계 잠금이 다른 기기로 옮지 않게).
+function dailyMerge(local, c, today) {
+  if (!c || typeof c !== 'object') return local;
+  const cl = normDay(c.last), cs = c.streak;
+  if (!cl || cl > today || !Number.isInteger(cs) || cs < 0) return local;
+  const ll = normDay(local && local.last), ls = local && Number.isInteger(local.streak) ? local.streak : 0;
+  if (cl > ll || (cl === ll && cs > ls)) return { last: cl, streak: cs };
+  return local;
+}
+// #367-DAILY-END
 function weekOfKey(k) { const d = dateOfKey(k); const jan1 = new Date(d.getFullYear(), 0, 1); const w = Math.ceil((((d - jan1) / 86400000) + jan1.getDay() + 1) / 7); return d.getFullYear() + '-W' + w; }
 // 순수 함수: tg = { maxSeenMs, dayKey }를 갱신하고 차단 사유('clock_back'|'tz_back'|'')를 돌려준다.
 function timeGuardStep(tg, nowMs, today) {
@@ -1026,7 +1043,9 @@ function mergeCloud(c) {
   if (c.season && c.season.id === SAVE.season.id) {
     SAVE.season.best = _maxNum(SAVE.season.best, c.season.best);
   }
-  // daily/missions/weekly/equipped는 시간·세션 의존 → 로컬 유지 (boosterRuns는 #155부터 원장으로 동기화)
+  // #367 출석: (last, streak) 쌍 병합 — 재설치·다른 기기에서 연속이 이어지고 같은 날 재수령이 막힌다.
+  SAVE.daily = dailyMerge(SAVE.daily, c.daily, currentDayKey());
+  // missions/weekly/equipped는 시간·세션 의존 → 로컬 유지 (boosterRuns는 #155부터 원장으로 동기화)
 }
 
 // ───────────── Remote Config (네이티브 주입) ─────────────
@@ -2070,13 +2089,16 @@ function rewardShort(rw) {
 // ----- 데일리 출석 -----
 function renderDaily() {
   rolloverDay();   // #162 F4: 데일리를 열 때 날짜 재확인
-  const canClaim = normDay(SAVE.daily.last) < currentDayKey();   // F3: 가드된 날짜 기준(시계를 되돌려도 다시 못 받음)
-  const streak = SAVE.daily.streak, todayIdx = streak % 7;
+  const dk = currentDayKey();
+  const canClaim = normDay(SAVE.daily.last) < dk;   // F3: 가드된 날짜 기준(시계를 되돌려도 다시 못 받음)
+  // #367 D1: 끊긴 연속은 받기 전부터 0·1일차로 보인다(지급과 같은 함수). 저장값은 수령 때만 바뀐다.
+  const streak = dailyEffStreak(SAVE.daily, dk), todayIdx = streak % 7;
+  const fullWeek = !canClaim && streak > 0 && todayIdx === 0;   // #367 D2: 7일차를 받은 당일은 7칸 모두 ✓
   $('dailyStreak').textContent = L('🔥 ' + streak + '-day streak', '🔥 연속 출석 ' + streak + '일');
   const grid = $('dayGrid'); grid.innerHTML = '';
   for (let i = 0; i < 7; i++) {
     const rw = DAILY_REWARDS[i];
-    const claimed = i < todayIdx, isToday = (i === todayIdx);
+    const claimed = fullWeek || i < todayIdx, isToday = (i === todayIdx);
     const cell = document.createElement('div');
     cell.className = 'daycell' + (claimed ? ' done' : '') + (isToday && canClaim ? ' today' : '');
     cell.innerHTML = '<div class="dl">' + L('Day ' + (i + 1), (i + 1) + '일') + '</div><div class="di">' + rewardIcon(rw) + '</div><div class="dv">' + rewardShort(rw) + '</div>' + (claimed ? '<div class="dc">✓</div>' : '');
@@ -2091,11 +2113,12 @@ $('claimDaily').onclick = () => {
   const dk = currentDayKey();
   SAVE.daily.last = normDay(SAVE.daily.last);
   if (SAVE.daily.last >= dk) return;   // 오늘(또는 시계를 앞당겨 미리) 받음
-  if (SAVE.daily.last !== prevDayKey(dk)) SAVE.daily.streak = 0;   // 연속 끊김 → 리셋
+  SAVE.daily.streak = dailyEffStreak(SAVE.daily, dk);   // 어제 받았으면 유지, 끊김 → 0 (화면 표시와 같은 함수)
   const rw = DAILY_REWARDS[SAVE.daily.streak % 7];
   applyReward(rw);
   SAVE.daily.streak += 1; SAVE.daily.last = dk;
   save(); renderDaily(); refreshMeta(); SFX.coin(); toast(rewardText(rw) + L(' — checked in!', ' 출석 완료!'));
+  notifyDailyClaimed();   // #368 오늘 19시 출석 알림 취소, 내일부터 다시 예약
   logEv('daily_claim', { day: SAVE.daily.streak });
   askNotifPermissionOnce();   // 보상을 막 받은 지금이 알림 권한 요청 적기
 };
@@ -2117,6 +2140,15 @@ function nativeBridge() { return window.flutter_inappwebview && window.flutter_i
 function logEv(name, params) {
   if (!nativeBridge()) return;
   try { window.flutter_inappwebview.callHandler('logEvent', name, params || {}); } catch (e) {}
+}
+
+// #368 마지막 출석일(SAVE.daily.last)을 네이티브에 알린다 → 받은 날에는 19시 출석 알림을 보내지 않는다.
+// 호출 시점: 출석 지급 직후 · 시작 동기화/클라우드 병합 뒤(cloudResync). 결과를 기다리지 않는다(UI를 막지 않음).
+// 브라우저(브리지 없음)·빈 값이면 아무것도 하지 않는다. 규격: docs/bridge.md
+function notifyDailyClaimed() {
+  const k = normDay(SAVE.daily && SAVE.daily.last);
+  if (!k || !nativeBridge()) return;
+  try { Promise.resolve(window.flutter_inappwebview.callHandler('dailyClaimed', k)).catch(() => {}); } catch (e) {}
 }
 
 // 알림 권한은 앱 시작이 아니라 **첫 보상 수령 직후**에 한 번만 요청한다.
@@ -2288,6 +2320,7 @@ async function cloudResync() {
     } catch (e) {}
   }
   _cloudReady = true;
+  notifyDailyClaimed();   // #368 시작 동기화 + 클라우드 병합으로 바뀐 출석일 반영(다른 기기에서 받은 날)
   refreshMeta();
   applyTheme();
   save();                                   // 병합 결과를 로컬 저장 + 클라우드로 푸시

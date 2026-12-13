@@ -58,6 +58,7 @@ assets/www/
 | `deleteAccount()` → `Promise` | `RankingService.deleteAccount` | 계정 삭제(스토어 정책). 재인증 → (Apple) revoke → 문서 삭제 → `user.delete()` |
 | `cloudLoad()` / `cloudSave(save)` | `RankingService.loadCloud/saveCloud` | `users/{uid}.save`에 웹 SAVE 통째 백업·복원 |
 | `getRemoteConfig()` | `RemoteConfigService.toJson()` | 밸런스·시즌 설정. `ready=true`가 될 때까지 웹이 폴링 |
+| `dailyClaimed(dayKey)` → `bool` | `NotificationService.onDailyClaimed` | #368 마지막 출석일을 알려 받은 날 19시 출석 알림 제외. 지급 직후·`cloudResync()` 뒤 호출 (`docs/bridge.md` §5) |
 
 > **수익 모델: 광고 전용.** 유료 상품(IAP)은 제공하지 않는다. `setAdFree` 브리지와
 > `AdManager.adFree`는 현재 호출되지 않는 dormant 코드(향후 광고제거 IAP 도입 대비 잔존).
@@ -208,6 +209,32 @@ cd tool/webtest && npm i && node run.mjs
 
 - 상점 퍼널: `shop_open` → `shop_buy` / `shop_buy_fail`.
 - GA4에서 사용자 속성 `dm_variant`, 이벤트 파라미터 `kind`·`item`을 맞춤 측정기준으로 등록해야 나눠 볼 수 있다(대표 작업, 등록 이전 데이터는 나눠 보이지 않을 수 있음(추정)).
+
+## 7일 출석 (#367)
+
+- **날짜 기준:** 기기 로컬 자정. 시간 가드(`currentDayKey()`, #162 F3)를 거친 날짜를 쓰므로 시계를 되돌리거나 서쪽 시간대로 옮겨도 다시 받을 수 없다.
+- **연속·끊김:** 마지막 수령일이 어제면 연속 +1, 오늘이면 받을 수 없음, 그 밖이면 끊김. 끊긴 연속은 **받기 전부터** 화면에 0일·"Day 1"로 보인다. 표시와 지급은 같은 함수 `dailyEffStreak()`를 쓴다. 저장값은 받을 때만 바뀐다.
+- **7일 순환:** 보상은 `DAILY_REWARDS[streak % 7]`이다. 연속일수는 누적으로 표시한다. 7일차를 받은 당일에는 7칸이 모두 ✓이고, 다음 날 "Day 1"(8일째)부터 다시 돈다.
+- **클라우드 병합:** `dailyMerge()`가 `(last, streak)` 쌍을 통째로 고른다. last가 더 늦은 쌍을 쓰고, last가 같으면 streak가 큰 쌍을 쓴다. 깨진 값과 이 기기의 오늘보다 미래인 값은 무시한다. 재설치하거나 다른 기기를 써도 연속이 이어지고, 같은 날 다시 받을 수 없다.
+- **알려진 한계:**
+  - L1: 시계를 앞당기면 미리 받을 수 있다. 원래 시각으로 돌아오면 그 날짜까지 잠긴다. 막으려면 서버 시간이 필요하다.
+  - L2: 데일리 탭을 띄운 채 자정이 지나면 화면 전환 전까지 버튼이 갱신되지 않는다. 잘못 지급되지는 않는다.
+  - L3: 클라우드를 불러오기 전에 받거나 두 기기를 같은 날 동시에 켜 두면 하루분을 두 번 받을 수 있다.
+  - 계정을 연결하지 않은 익명 사용자는 재설치하면 출석 기록이 사라질 수 있다(추정).
+- **회귀 시험:** `cd tool/webtest && node daily_streak_flow.mjs`(AC1~AC18, 시계 조작), `flutter test test/daily_streak_web_test.dart`.
+
+## 로컬 알림 (#368 출석 알림 제외 규칙)
+
+| id | 알림 | 예약 |
+|---|---|---|
+| 100~113 | 19시 "오늘의 출석 보상이 도착했어요 🎁" | 다음 19시부터 **14일 단발**. 이미 받은 날(로컬 날짜 ≤ `bt_daily_last`)은 뺀다 |
+| 2 | 복귀 유도 | 앱 시작 +2일, 1회(시작마다 리셋) |
+| 3 | 주간 미션 마감 | 일요일 20시 매주 반복 |
+
+- 웹이 `dailyClaimed(SAVE.daily.last)`를 보내면 네이티브가 SharedPreferences `bt_daily_last`에 저장하고 id 100~113만 다시 예약한다. id 2·3은 그대로 둔다.
+- 앱 시작 때도 저장값을 읽어 예약하므로, 받은 날 앱을 다시 켜도 그날 19시 알림이 되살아나지 않는다.
+- 구버전의 매일 반복 id 1은 업데이트 뒤 첫 실행에 지운다. 14일 넘게 앱을 열지 않으면 19시 알림이 멈춘다(의도한 변경).
+- 회귀 시험: `flutter test test/daily_reminder_test.dart`, `cd tool/webtest && node daily_notify_flow.mjs`.
 
 ## 시즌 (2주)
 
