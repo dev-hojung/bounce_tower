@@ -351,7 +351,7 @@ class AdManager {
 }
 
 /// 광고 단위 ID. debug/profile 빌드는 항상 Google 공식 테스트 ID.
-/// release 값은 대표 승인(A2) 전까지 테스트 ID 그대로 둔다.
+/// release 빌드는 실제 광고 단위(Android 2026-12-16, iOS 2026-11-28 대표 전달).
 class _AdUnits {
   static const _testInterstitialAndroid =
       'ca-app-pub-3940256099942544/1033173712';
@@ -359,11 +359,12 @@ class _AdUnits {
   static const _testRewardedAndroid = 'ca-app-pub-3940256099942544/5224354917';
   static const _testRewardedIos = 'ca-app-pub-3940256099942544/1712485313';
 
-  // iOS: 실제 광고 단위 (2026-11-28 대표 전달). Android: TODO(A2) 대표가 ID를 주면 교체.
-  static const _releaseInterstitialAndroid = _testInterstitialAndroid;
+  static const _releaseInterstitialAndroid =
+      'ca-app-pub-2629679506425191/1109227529';
   static const _releaseInterstitialIos =
       'ca-app-pub-2629679506425191/9422764607';
-  static const _releaseRewardedAndroid = _testRewardedAndroid;
+  static const _releaseRewardedAndroid =
+      'ca-app-pub-2629679506425191/5471290158';
   static const _releaseRewardedIos = 'ca-app-pub-2629679506425191/5675091284';
 
   static String get interstitial => !kReleaseMode

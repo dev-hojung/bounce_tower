@@ -7,10 +7,10 @@
         android:localeConfig="@xml/locales_config"
         android:usesCleartextTraffic="true">
 
-        <!-- AdMob App ID (현재 Google 테스트 App ID — 출시 전 본인 계정 ID로 교체) -->
+        <!-- AdMob App ID (Android 실제 앱 ID, 2026-12-16 대표 전달) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713"/>
+            android:value="ca-app-pub-2629679506425191~5778411917"/>
 
         <activity
             android:name=".MainActivity"
