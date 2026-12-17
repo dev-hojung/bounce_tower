@@ -3,6 +3,7 @@
 > App Store Connect → 앱 → (iOS 앱) 1.0 버전 준비 / 앱 정보 / 앱 개인정보 에 붙여 넣는다.
 > 설명(4000자)은 `listing-ko.md` · `listing-en.md`의 "자세한 설명"을 그대로 쓴다 (App Store 제한도 4000자).
 > 글자 수 제한: 이름 30 · 부제 30 · 프로모션 텍스트 170 · 키워드 100 (쉼표 포함, 띄어쓰기 없이).
+> 출시 후(iOS 2026-12-11 출시, 2026-12-17 App Store 버전 1.0.1)에는 "버전 정보" 칸(마케팅 URL 등)을 **새 버전을 제출할 때만** 바꿀 수 있다(추정). 아래 "다음 iOS 버전 제출 체크리스트"를 따른다.
 
 ## 기본 정보 (앱 정보)
 
@@ -15,6 +16,7 @@
 | 가격 | 무료 |
 | 개인정보처리방침 URL | https://dev-hojung.github.io/bounce_tower/privacy |
 | 지원 URL | https://dev-hojung.github.io/bounce_tower/privacy (지원 전용 페이지가 생기면 교체) |
+| 마케팅 URL | https://dev-hojung.github.io/ — AdMob iOS app-ads.txt 인증 기준(#441·#442). **영어(미국)·한국어 현지화 모두** 입력. 루트가 200을 반환하는지 확인한 뒤(#339, 2026-12-17 현재 404) 다음 버전 제출 때 반영. 끝에 `/`를 붙이고 경로는 붙이지 않음. 현재 출시본(1.0.1)의 Developer Website(`sellerUrl`)는 `https://dev-hojung.github.io/bounce_tower/privacy`로 호스트는 이미 맞음(2026-12-17 측정, 아래 표) |
 | 저작권 | `2026 HoJung Kim` |
 
 ## 한국어
@@ -95,6 +97,31 @@ ball,drop,spiral,arcade,casual,offline,one touch,hyper casual,tap,combo,fall,sma
 - 폭력·선정성·도박 등 모든 항목 "없음" → 4+ 예상
 - "제한 없는 웹 접근": 아니요 (게임은 앱 안 로컬 HTML)
 - 광고 포함: 예
+
+## 다음 iOS 버전 제출 체크리스트 (#442)
+
+AdMob은 App Store의 Developer Website(마케팅 URL) **호스트**에서 `/app-ads.txt`를 찾는다 ([AdMob 도움말](https://support.google.com/admob/answer/9363762)).
+
+**측정 기록** (iTunes lookup `https://itunes.apple.com/lookup?bundleId=<ID>&country=<cc>`)
+
+| 측정일 | 조회 번들 ID | country | resultCount | sellerUrl | 판정 |
+|---|---|---|---|---|---|
+| 2026-12-17 | com.bounce.tower | us | 1 | `https://dev-hojung.github.io/bounce_tower/privacy` | ① 아님 (호스트 일치) |
+| 2026-12-17 | com.bounce.tower | kr | 1 | `https://dev-hojung.github.io/bounce_tower/privacy` | ① 아님 (호스트 일치) |
+| 2026-12-17 | com.bouncetower.bounceTower | us | 0 | (결과 없음) | 해당 번들 없음 |
+| 2026-12-17 | com.bouncetower.bounceTower | kr | 0 | (결과 없음) | 해당 번들 없음 |
+
+- 실제 App Store 번들 ID는 `com.bounce.tower`(trackId 6840293587, 버전 1.0.1, 2026-12-16T16:50:14Z 출시)이다. `출시_체크리스트.md`의 `com.bouncetower.bounceTower` 기록은 낡은 값이다.
+- 같은 날 `https://dev-hojung.github.io/app-ads.txt`는 200 `text/plain`, 루트 `https://dev-hojung.github.io/`는 404였다.
+
+**제출 전후 할 일 (대표 작업)**
+
+- [ ] 1. **AdMob 상태 확인**: AdMob → 앱 → Bounce Tower (iOS) → app-ads.txt 탭의 상태(확인됨/불일치/미확인)와, 표시된 스니펫이 `https://dev-hojung.github.io/app-ads.txt`의 줄과 글자 하나까지 같은지 확인한다.
+- [ ] 2. **앱 연결 확인**: AdMob의 Bounce Tower iOS 앱이 App Store「바운스타워」(id6840293587, `com.bounce.tower`) 항목에 연결돼 있는지 확인한다.
+- [ ] 3. **루트 404 해소(#339)**: `dev-hojung.github.io` 저장소에 `index.html`과 `.nojekyll`을 올리고 루트가 200인지 확인한다. Plain Focus(#441)와 같은 작업이라 한 번만 하면 된다.
+- [ ] 4. **마케팅 URL 입력**: 다음 iOS 버전(현재 출시 1.0.1보다 높은 번호)을 만들 때 영어(미국)·한국어 버전 정보의 마케팅 URL에 `https://dev-hojung.github.io/`를 넣고 제출한다. 루트가 200이 아니면 넣지 않고 지금 값을 유지한다(외부 반영, 대표 승인).
+- [ ] 5. **반영 확인**: 승인 뒤 App Store 앱 페이지에 "Developer Website"가 보이는지 확인하고, 위 lookup을 다시 돌려 `sellerUrl`이 `https://dev-hojung.github.io/`로 바뀌었는지 기록한다(개발 요청 가능).
+- [ ] 6. **업데이트 확인**: AdMob app-ads.txt 탭에서 "업데이트 확인"을 누르고 24시간 뒤 상태를 기록한다.
 
 ## 심사 메모 (App Review Information)
 
