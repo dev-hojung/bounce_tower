@@ -123,6 +123,14 @@ AdMob은 App Store의 Developer Website(마케팅 URL) **호스트**에서 `/app
 - [ ] 5. **반영 확인**: 승인 뒤 App Store 앱 페이지에 "Developer Website"가 보이는지 확인하고, 위 lookup을 다시 돌려 `sellerUrl`이 `https://dev-hojung.github.io/`로 바뀌었는지 기록한다(개발 요청 가능).
 - [ ] 6. **업데이트 확인**: AdMob app-ads.txt 탭에서 "업데이트 확인"을 누르고 24시간 뒤 상태를 기록한다.
 
+**이용약관·방침 링크 (#454, 대표 작업)**
+
+- [ ] 7. **웹 약관 게시 먼저**: app-policies `bounce-tower/terms/`를 게시(= 시행)한 뒤 앱 빌드를 제출한다. 반대로 하면 계정 창의 "Terms of use"가 404를 연다. 게시일이 2026-12-17과 다르면 페이지 날짜 4곳(EN·KO 각 2곳)을 고친다.
+- [ ] 8. **앱 안 링크 확인**: 이번 버전부터 계정 창(랭킹 → 계정 관리)에 "Privacy policy · Terms of use / 개인정보처리방침 · 이용약관"이 있다(`lib/main.dart` `policyUrls`, App Review 5.1.1(i) 앱 안 방침 링크). 실기기에서 두 링크가 시스템 브라우저로 열리는지 확인한다.
+- [ ] 9. **EULA 설정**: App Store Connect → 앱 정보 → 사용권 계약(License Agreement)이 Apple 표준 EULA인지 확인한다. 권장은 표준 유지(웹 약관 12항이 표준 EULA 병행 적용을 안내). 맞춤 EULA라면 원문을 개발에 전달해 웹 약관과 충돌 여부를 대조한다.
+- [ ] 10. **약관 URL(선택)**: 앱 설명 끝에 `Terms of Use: https://dev-hojung.github.io/app-policies/bounce-tower/terms/`를 넣을지 정한다.
+- [ ] 11. **방침·지원 URL 통일 여부**: 위 기본 정보의 방침·지원 URL(옛 주소 `dev-hojung.github.io/bounce_tower/privacy`)을 앱 안 링크와 같은 `https://dev-hojung.github.io/app-policies/bounce-tower/privacy/`로 바꿀지 정한다. 바꾸면 마케팅 URL(4번)과 호스트는 같으므로 app-ads.txt 판정에는 영향이 없다(추정).
+
 ## 심사 메모 (App Review Information)
 
 ```

@@ -25,6 +25,24 @@ final InAppLocalhostServer _localhostServer =
 String gameUrl({required bool debug}) =>
     'http://localhost:8080/index.html${debug ? '?dev=1' : ''}';
 
+/// 앱 안 정책 링크 허용 목록(#454). 계정 창의 "Privacy policy · Terms of use"가
+/// `callHandler('openPolicy', kind, lang)`로 연다. 기준 문서는 app-policies 저장소
+/// (`bounce-tower/privacy/`, `bounce-tower/terms/`)이고, 슬러그는
+/// app-policies `tools/check_policies.py`가 이 파일과 대조한다.
+const Map<String, String> policyUrls = {
+  'privacy': 'https://dev-hojung.github.io/app-policies/bounce-tower/privacy/',
+  'terms': 'https://dev-hojung.github.io/app-policies/bounce-tower/terms/',
+};
+
+/// JS가 보낸 [kind]·[lang]을 열 URL로 바꾼다. 허용 목록([policyUrls]) 밖의 값이면
+/// null — 웹 쪽이 임의 URL을 시스템 브라우저로 열 수 없게 한다.
+/// 한국어(`ko`)면 한국어 섹션(`#ko`)으로 연다.
+Uri? policyUriFor(Object? kind, [Object? lang]) {
+  final base = policyUrls[kind];
+  if (base == null) return null;
+  return Uri.parse(lang == 'ko' ? '$base#ko' : base);
+}
+
 /// 게임 WebView 설정.
 ///
 /// `disableVerticalScroll`/`disableHorizontalScroll`은 **켜면 안 된다.**
@@ -388,6 +406,24 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             controller.addJavaScriptHandler(
               handlerName: 'deleteAccount',
               callback: (args) => _ranking.deleteAccount(),
+            );
+
+            // 정책 링크(#454) — callHandler('openPolicy', 'privacy'|'terms', lang) → bool.
+            // 허용 목록 밖이면 아무것도 열지 않는다. 시스템 브라우저로 연다.
+            controller.addJavaScriptHandler(
+              handlerName: 'openPolicy',
+              callback: (args) async {
+                final uri = policyUriFor(args.isNotEmpty ? args[0] : null,
+                    args.length > 1 ? args[1] : null);
+                if (uri == null) return false;
+                try {
+                  await InAppBrowser.openWithSystemBrowser(
+                      url: WebUri.uri(uri));
+                  return true;
+                } catch (_) {
+                  return false;
+                }
+              },
             );
 
             // 클라우드 세이브 로드 — callHandler('cloudLoad') → users/{uid}.save | null

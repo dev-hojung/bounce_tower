@@ -425,6 +425,8 @@
     <div class="acts"><button class="btn ghost" id="acctClose" data-ko="닫기">Close</button></div>
     <div class="skip" id="acctLinks"><a id="acctSignOut" data-ko="로그아웃">Sign out</a><span id="acctSep"> &nbsp;·&nbsp; </span><a id="acctDelete" class="danger" data-ko="계정 삭제">Delete account</a></div>
     <div class="skip" id="acctPrivacyRow" style="display:none"><a id="acctPrivacy" data-ko="광고 개인정보 설정">Ad privacy settings</a></div>
+    <!-- #454 정책 링크: 허용된 2개 URL만 네이티브(openPolicy)가 시스템 브라우저로 연다. 계정 창은 앱에서만 열린다. -->
+    <div class="skip" id="acctPolicyRow"><a id="acctPolicyPrivacy" data-ko="개인정보처리방침">Privacy policy</a><span> &nbsp;·&nbsp; </span><a id="acctPolicyTerms" data-ko="이용약관">Terms of use</a></div>
     <div class="confirm" id="acctConfirm">
       <span data-ko="랭킹 기록과 클라우드 세이브가 &lt;b&gt;영구 삭제&lt;/b&gt;되고 연결이 해제돼요. 이 기기의 진행도는 남아요.">Your ranking records and cloud save will be <b>permanently deleted</b>. Progress on this device stays.</span>
       <button class="btn" id="acctDeleteGo" data-ko="정말 삭제할래요">Yes, delete it</button>
@@ -2592,6 +2594,18 @@ $('acctPrivacy').onclick = () => {
   SFX.ui();
   try { window.flutter_inappwebview.callHandler('showPrivacyOptions'); } catch (e) {}
 };
+// #454 정책 링크 — kind는 'privacy' | 'terms'만. URL은 네이티브 허용 목록(main.dart policyUrls)이 정한다.
+function openPolicy(kind) {
+  SFX.ui();
+  if (!nativeBridge()) { toast(L('Available in the app only', '앱에서만 사용할 수 있어요')); return; }
+  try {
+    Promise.resolve(window.flutter_inappwebview.callHandler('openPolicy', kind, LANG))
+      .then(function (ok) { if (ok !== true) toast(L("Couldn't open the browser", '브라우저를 열 수 없어요')); })
+      .catch(function () {});
+  } catch (e) {}
+}
+$('acctPolicyPrivacy').onclick = () => openPolicy('privacy');
+$('acctPolicyTerms').onclick = () => openPolicy('terms');
 // 상점/랭킹이 같은 .shoptab 스타일을 공유하므로 셀렉터를 화면별로 좁힌다
 document.querySelectorAll('#shop .shoptab').forEach(tab => tab.onclick = () => {
   document.querySelectorAll('#shop .shoptab').forEach(t => t.classList.remove('active'));
