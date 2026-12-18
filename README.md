@@ -65,12 +65,15 @@ assets/www/
 
 게임 코드의 `showAd(cb)`(부활/코인2배 공통)와 `retryBtn`/`homeBtn` 클릭에 훅이 걸려 있다.
 
-## ⚠️ 출시 전 필수 교체 (현재 Google 테스트 ID)
+## 광고 ID (debug·profile은 항상 테스트 ID)
 
-실제 AdMob 계정 ID로 바꾸지 않으면 수익이 발생하지 않으며, 개발 중 실광고 클릭은
-계정 정지 위험이 있다.
+release 빌드는 실제 AdMob ID를 쓴다. iOS 출시 빌드는 실제 ID이고, Android는 실제 ID를
+코드에 반영(2026-12-17 커밋 2cdd43c)한 빌드 1.1.3+9(dc5de29)부터다. Play 프로덕션 신청은
+아직 1.1.2+7(테스트 ID)이라 교체가 대표 작업으로 남아 있다(AI 컴퍼니 `company/portfolio.md`).
+개발 중 실광고 클릭은 계정 정지 위험이 있으므로 debug·profile 빌드로만 시험한다.
 
-- `lib/ads.dart` → `_AdUnits._release*` 상수 (Android/iOS 각각). debug/profile은 항상 테스트 ID
+ID가 들어 있는 곳 (값은 이 문서에 옮겨 적지 않는다):
+- `lib/ads.dart` → `_AdUnits._release*` 상수 (Android/iOS 각각)
 - `android/app/src/main/AndroidManifest.xml` → `com.google.android.gms.ads.APPLICATION_ID`
 - `ios/Runner/Info.plist` → `GADApplicationIdentifier`
 
@@ -86,12 +89,15 @@ flutter build ipa                # iOS (서명 설정 필요)
 cd tool/webtest && npm i && node run.mjs
 ```
 
-## 남은 작업 (출시까지)
+## 남은 작업
 
-- [ ] 실제 AdMob 광고단위 ID 교체
+> 상태(2026-12-18): **iOS App Store 출시 완료**(2026-12-11 대표 보고, 스토어 버전 1.0.1 — AI 컴퍼니 #441 iTunes lookup).
+> Android는 비공개 테스트 중이며 프로덕션 신청 빌드를 실제 광고 ID 빌드(1.1.3+9 또는 1.1.4+10 이상)로 바꾸는 일이 대표 작업으로 남아 있다.
+
+- [x] 실제 AdMob 광고단위 ID 교체 — iOS 출시 빌드 완료. Android는 코드 반영·1.1.3+9 빌드 완료, Play 업로드·프로덕션 신청 교체는 대표 작업
 - [x] iOS `SKAdNetworkItems` 항목 추가 (광고 어트리뷰션) — AdMob 50개
 - [x] Firebase Analytics + Crashlytics
-- [ ] 스토어 등록(스크린샷, 설명, 심사)
+- [ ] 스토어 등록(스크린샷, 설명, 심사) — iOS 완료(App Store 출시), Android 정식 출시 대기
 - [x] 소셜 로그인 코드 + 콘솔 provider·debug SHA·config 재생성·URL scheme·규칙 배포 (2026-09-17)
 - [ ] upload/Play App Signing SHA-1 등록 + Apple Developer capability + 실기기 e2e. `FIREBASE_SETUP.md` 2-B
 - [ ] 릴리스 키스토어 생성 → `android/key.properties`(예시 파일 참고). 없으면 debug 서명으로 폴백된다

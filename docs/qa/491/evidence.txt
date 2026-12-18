@@ -1,0 +1,78 @@
+#491 Bounce Tower Android 예약 알림 수신기 — 개발 단계 증거 (2026-12-18)
+base: main 6b96998 (= 6c7ffd5 + #478 문서만). 변경: android/app/src/main/AndroidManifest.xml, pubspec.yaml(1.1.5+11)
+Flutter 3.41.2 / AGP 8.13.2 / flutter_local_notifications 22.0.1 (pubspec.lock)
+
+## 0. 기기
+$ adb devices
+emulator-5554	device          (API 33, 공용. 시험 중 com.plaininterval.timer가 15:22:23에 다른 업무로 실행됨)
+
+## 1. 산출물 (모두 -P debugSign=true: 업로드 키 미사용, Crashlytics mapping 업로드 꺼짐. 저장 위치 /tmp/bt491, 저장소 밖)
+00a66456eda6dd55fa9b77d5255bfe041ae5655c90b49f070a6bd59e5e99a73e  store_candidate_debugsign.aab  (훅·dart-define 없음, 스토어 업로드 불가)
+782f2bbc27a996ef8e5052d40f08e18a26ed6c6a4a25279a9844d3e866c9fce4  fix_hook.apk   (수정 + 0478_v3_observability.diff lib 부분 임시 적용, BT_FORCE_TEST_ADS·BT_NOTIF_SMOKE)
+b1368477dd86a464390598863b3e892a5603509ee689749fdf1cd72f88c65ce8  base_hook.apk  (수정 전 매니페스트 + 같은 훅·플래그, 버전 1.1.5+11)
+훅은 빌드 뒤 git apply -R 로 되돌림 → git status: M AndroidManifest.xml, M pubspec.yaml 만.
+
+## 2. 정적 검증 (store_candidate merged manifest: build/app/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml)
+versionCode="11" versionName="1.1.5"
+<receiver android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" android:exported="false" />
+<receiver android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver" android:exported="false" >
+  BOOT_COMPLETED / MY_PACKAGE_REPLACED / QUICKBOOT_POWERON / com.htc.intent.action.QUICKBOOT_POWERON
+com.google.android.gms.ads.APPLICATION_ID = ca-app-pub-2629679506425191~5778411917
+EXACT_ALARM 문자열 개수: 0
+uses-permission 차이 (수정 전 merged vs 수정 후 merged):
+  >     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />   ← 이것 1줄만 추가
+RECEIVE_BOOT_COMPLETED protectionLevel:normal  (pm list permissions -f, API 33)
+AAB libapp.so: arm64-v8a / armeabi-v7a / x86_64 각각 real(ca-app-pub-2629679506425191/)=2, test(ca-app-pub-3940256099942544)=0
+AAB base/manifest/AndroidManifest.xml 안 ScheduledNotification 문자열 2건
+
+## 3. 수정 전 (base_hook.apk, 15:10:30 설치)
+pm query-receivers --components -a android.intent.action.BOOT_COMPLETED -p com.bounce.tower → No receivers found
+pm query-receivers --components -n com.bounce.tower/...ScheduledNotificationReceiver   → No receivers found
+15:11:25.087 [notif-smoke] permission=granted / scheduled id=9478 in=60s
+dumpsys alarm: origWhen=2026-12-18 15:12:25 window=+44s935ms ...ScheduledNotificationReceiver
+broadcast history: cmp=com.bounce.tower/...ScheduledNotificationReceiver enqueueClockTime=2026-12-18 15:13:09.938 dispatchClockTime=1970-01-01 09:00:00.000 (전달 안 됨)
+notification_enqueue(com.bounce.tower) 0건, dumpsys notification NotificationRecord 0건
+
+## 4. 수정 후 (fix_hook.apk)
+### 4-1. 설치(MY_PACKAGE_REPLACED, 15:13:40, 앱 미실행)
+query-receivers BOOT_COMPLETED      → com.bounce.tower/...ScheduledNotificationBootReceiver
+query-receivers MY_PACKAGE_REPLACED → com.bounce.tower/...ScheduledNotificationBootReceiver
+query-receivers -n ScheduledNotificationReceiver → com.bounce.tower/...ScheduledNotificationReceiver
+RECEIVE_BOOT_COMPLETED: granted=true
+알람 17건 재등록(앱 실행 전): 수정 전 빌드가 예약해 둔 15:12:25 시험 알림 포함
+15:13:47.877 notification_enqueue: [10193,31942,com.bounce.tower,9478,...channel=bt_reminders]  ← 지난 예약이 업데이트 직후 바로 게시됨(남은 이슈 1 참고)
+
+### 4-2. 실행(15:14:38) → 20초 뒤 dumpsys alarm (17건)
+2026-12-18 15:15:41 (시험 id 9478)
+2026-12-18 ~ 2026-12-31 19:00:00 (출석 14건)
+2026-12-20 15:14:41 (복귀 +2일)
+2026-12-20 20:00:00 (주간, 일요일)
+15:16:25.757 notification_enqueue: [10193,31942,com.bounce.tower,9478,NULL,0,Notification(channel=bt_reminders ...)]
+dumpsys notification: NotificationRecord(pkg=com.bounce.tower id=9478 importance=3 channel=bt_reminders)
+
+### 4-3. 재부팅 1 (15:17:03 reboot → 15:17:32 boot)
+재부팅 전 16건 == 재부팅 후 16건 (diff 없음, 앱 미실행. 이미 게시된 시험 알림은 캐시에서 빠져 되살아나지 않음)
+
+### 4-4. 재부팅 2 (예약 뒤 그 시각 전에 재부팅)
+15:18:01.496 [notif-smoke] scheduled id=9478 (→ 15:19:01)
+15:18:08 reboot → 15:18:38 boot_completed (앱 미실행)
+부팅 10초 뒤 스냅숏 13건(재등록 진행 중), 이후 16건 = 출석 14 + 복귀(12-20 15:18:01) + 주간
+15:19:10.164 notification_enqueue: [10193,3415,com.bounce.tower,9478,...channel=bt_...]  ← 부팅 뒤 게시
+
+### 4-5. 같은 APK 덮어쓰기 (15:20:41, HOME 상태, 앱 미실행)
+MY_PACKAGE_REPLACED enqueue 15:20:42.762 dispatch 15:20:43.217 (pkg=com.bounce.tower)
+재등록 알람 16건, 직전 목록과 diff 없음
+
+### 4-6. 권한 거부 (pm revoke + set-permission-flags user-set user-fixed, pm clear 없음)
+POST_NOTIFICATIONS: granted=false, flags=[USER_SET|USER_FIXED|...]
+15:21:01.430 [notif-smoke] permission=denied / 15:21:01.449 scheduled id=9478
+15:22:01 알람 소진(대기 목록에서 사라짐) → notification_enqueue 0건, NotificationRecord 0건
+FATAL EXCEPTION 0건, crash 버퍼 0건, 앱 프로세스(4211) 계속 살아 있음
+복구: pm grant + clear-permission-flags user-set user-fixed → granted=true, flags=[USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED] (시작 때와 같음)
+
+## 5. 크래시
+15:10~15:23 실행 5회(설치 3회, 재부팅 2회 포함) FATAL EXCEPTION 0건, crash 버퍼 com.bounce.tower 0건
+
+## 6. 종료 상태
+com.bounce.tower versionCode=11 versionName=1.1.5 (fix_hook.apk, 테스트 광고 강제 + 시험 훅, debug 서명). 시작 때는 #478 확인용 1.1.4+10.
+POST_NOTIFICATIONS granted=true (시작 때와 같음). 다른 앱 설치·삭제·pm clear 없음. 에뮬레이터 재부팅 2회(종료·wipe 없음).

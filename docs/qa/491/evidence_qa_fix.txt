@@ -1,0 +1,82 @@
+#491 QA 피드백(높음: 첫 업데이트 때 지난 예약 일괄 게시) 대응 — 개발 2차 증거 (2026-12-18)
+작업 트리: 6b96998 + AndroidManifest(수신기 2개·RECEIVE_BOOT_COMPLETED) + pubspec 1.1.5+11. lib/·kotlin/은 시험 빌드 동안만 임시 적용 후 되돌림.
+
+## 0. 기기
+$ adb devices
+emulator-5554	device
+API 33
+
+## 1. AC4 원문 (flutter analyze / flutter test / daily_reminder_test)
+Analyzing bounce_tower...                                       
+No issues found! (ran in 7.2s)
+00:03 +211: All tests passed!
+00:00 +18: All tests passed!
+
+## 2. 시험 APK (/tmp/bt491b, 저장소 밖. 모두 1.1.5+11, -P debugSign=true, BT_FORCE_TEST_ADS=true, BT_NOTIF_SMOKE=true, lib 훅=docs/qa/491/0491_test_hook_lib.diff)
+8524974ccbf1aa42c39e9f9553af5e36845695f70ca186718c99158a91edefc0  prefix_hook.apk
+8a732e9a13772224013819f2f6a3519a4ba4e5d17dff11bd7ba842a40e6b301d  fix_hook2.apk
+a27ebfc2b384cc653f2668a9d66806e5fc791721aed289b7168fb87484267a91  purge_hook.apk
+7c48e8aa17acef26c1b980055d5d34ebb47f13c984ed6c9b93b80faaec24e7a8  purge_hook2.apk
+prefix_hook = HEAD 매니페스트(수신기 없음, 1.1.4 이하와 같은 조건) / fix_hook2 = 현재 작업 트리(수신기만 추가) / purge_hook2 = + 0491_stale_purge.diff (purge_hook = 알람 취소 없는 1차안, 플래그 키 v1)
+시험 훅: +60s 단발 9478, +75s 단발 9481, +75s 매일 반복(matchDateTimeComponents=time) 9480, +360s 단발 9479
+
+## 3. 비교 B — 수신기만 추가(fix_hook2): prefix 설치·실행 → 지난 예약 생성 → HOME → install -r (앱 미실행)
+12-18 15:54:36.659 I/flutter (12063): [notif-smoke] permission=granted
+12-18 15:54:36.662 I/flutter (12063): [notif-smoke] scheduled id=9478 in=60s
+12-18 15:54:36.695 I/flutter (12063): [notif-smoke] #491 scheduled 9481(+75s) 9480(+75s daily) 9479(+360s)
+15:56:24 install -r fix_hook2.apk
+12-18 15:56:30.596 I/notification_enqueue(  496): [10193,12548,com.bounce.tower,9478,NULL,0,Notification(chann
+12-18 15:56:30.606 I/notification_enqueue(  496): [10193,12548,com.bounce.tower,9481,NULL,0,Notification(chann
+12-18 15:56:30.612 I/notification_enqueue(  496): [10193,12548,com.bounce.tower,9480,NULL,0,Notification(chann
+12-18 15:56:30.866 I/notification_enqueue(  496): [10193,12548,com.bounce.tower,2147483647,ranker_group,0,Noti
+→ 업데이트 6초 뒤 지난 예약 3건(단발 2 + 반복 1) 한꺼번에 게시 = QA 지적 재현
+
+## 4. A1 — 1차안(purge_hook, 알람 취소 없음): prefix 재설치·실행(15:56:52) → HOME → 15:58:35 install -r purge_hook.apk
+12-18 15:56:55.510 I/flutter (12678): [notif-smoke] permission=granted
+12-18 15:56:55.542 I/flutter (12678): [notif-smoke] scheduled id=9478 in=60s
+12-18 15:56:55.764 I/flutter (12678): [notif-smoke] #491 scheduled 9481(+75s) 9480(+75s daily) 9479(+360s)
+12-18 15:58:35.802 I/BtBootReceiver(13043): stale purge v1 action=android.intent.action.MY_PACKAGE_REPLACED removed=2 advanced=1 kept=17
+12-18 15:58:39.643 I/notification_enqueue(  496): [10193,13043,com.bounce.tower,9478,NULL,0,Notification(chann
+12-18 15:58:39.656 I/notification_enqueue(  496): [10193,13043,com.bounce.tower,9481,NULL,0,Notification(chann
+→ 캐시 정리는 동작(반복 9480은 내일로 이동, 미게시). 그러나 업데이트 시점에 inexact 창 안에서 아직 대기 중이던 알람(9478·9481)이 업데이트 뒤에도 남아 게시됨 → 2차안에서 제거 id의 알람도 취소
+
+## 5. A2 — 2차안(purge_hook2 = 0491_stale_purge.diff) [최종안]
+12-18 16:01:21.733 I/flutter (13265): [notif-smoke] permission=granted
+12-18 16:01:21.736 I/flutter (13265): [notif-smoke] scheduled id=9478 in=60s
+12-18 16:01:21.754 I/flutter (13265): [notif-smoke] #491 scheduled 9481(+75s) 9480(+75s daily) 9479(+360s)
+16:02:59 HOME → install -r purge_hook2.apk (앱 미실행)
+업데이트 직전 대기 알람(지난 시각 3건이 아직 대기 중):
+   1 origWhen=2026-12-18 16:02:21
+   2 origWhen=2026-12-18 16:02:36
+   1 origWhen=2026-12-18 16:07:21
+   1 origWhen=2026-12-18 19:00:00
+12-18 16:03:01.923 I/BtBootReceiver(13802): stale purge v1 action=android.intent.action.MY_PACKAGE_REPLACED removed=2 advanced=1 kept=17 alarmsCancelled=2
+업데이트 뒤 알람 18건:
+origWhen=2026-12-18 16:07:21 origWhen=2026-12-18 19:00:00 origWhen=2026-12-19 16:02:36 origWhen=2026-12-19 19:00:00 origWhen=2026-12-20 16:01:21 origWhen=2026-12-20 19:00:00 origWhen=2026-12-20 20:00:00 origWhen=2026-12-21 19:00:00 origWhen=2026-12-22 19:00:00 origWhen=2026-12-23 19:00:00 origWhen=2026-12-24 19:00:00 origWhen=2026-12-25 19:00:00 origWhen=2026-12-26 19:00:00 origWhen=2026-12-27 19:00:00 origWhen=2026-12-28 19:00:00 origWhen=2026-12-29 19:00:00 origWhen=2026-12-30 19:00:00 origWhen=2026-12-31 19:00:00 
+16:03~16:10:34 com.bounce.tower notification_enqueue: 0건  ← 지난 예약 0건 게시
+12-18 16:10:35.359 I/notification_enqueue(  496): [10193,13802,com.bounce.tower,9479,NULL,0,Notification(chann
+dumpsys notification --noredact: id=9479 android.title=Bounce Tower future (#491) / android.text=must appear ~6 min after launch / channel=bt_reminders (다시 쓴 캐시를 플러그인이 정상 해석)
+→ 지난 단발 2건 삭제·대기 알람 취소, 지난 반복 1건 내일 16:02:36으로 이동, 미래 단발 9479·출석 14·복귀·주간 유지
+
+## 6. R1 — 마이그레이션 뒤 재부팅(앱 미실행) 16:11:33 → boot 16:12:00
+재부팅 전 17건 / 후 17건, diff: 없음
+BtBootReceiver 로그 0건 (플래그가 있어 정리 생략 = 1회만 동작)
+
+## 7. R2 — 마이그레이션 뒤, 예약 시각이 재부팅 중에 지나는 경우(플러그인 기본 동작 유지 확인)
+12-18 16:12:34.781 I/flutter ( 3773): [notif-smoke] scheduled id=9478 in=60s
+12-18 16:12:34.798 I/flutter ( 3773): [notif-smoke] #491 scheduled 9481(+75s) 9480(+75s daily) 9479(+360s)
+16:13:14 reboot → 16:13:40 boot_completed (앱 미실행)
+12-18 16:13:59.175 I/notification_enqueue(  496): [10193,3743,com.bounce.tower,9480,NULL,0,Notification(channe
+12-18 16:13:59.183 I/notification_enqueue(  496): [10193,3743,com.bounce.tower,9481,NULL,0,Notification(channe
+12-18 16:13:59.190 I/notification_enqueue(  496): [10193,3743,com.bounce.tower,9478,NULL,0,Notification(channe
+BtBootReceiver 로그 0건
+부팅 뒤 알람: origWhen=2026-12-18 16:18:34 origWhen=2026-12-18 19:00:00 origWhen=2026-12-19 16:13:49 origWhen=2026-12-19 19:00:00 origWhen=2026-12-20 16:12:34 origWhen=2026-12-20 19:00:00 origWhen=2026-12-20 20:00:00 origWhen=2026-12-21 19:00:00 origWhen=2026-12-22 19:00:00 origWhen=2026-12-23 19:00:00 origWhen=2026-12-24 19:00:00 origWhen=2026-12-25 19:00:00 origWhen=2026-12-26 19:00:00 origWhen=2026-12-27 19:00:00 origWhen=2026-12-28 19:00:00 origWhen=2026-12-29 19:00:00 origWhen=2026-12-30 19:00:00 origWhen=2026-12-31 19:00:00 
+→ 9478(16:13:34)은 재부팅 중에 시각이 지나 부팅 뒤 늦게 게시, 9481·9480(16:13:49)은 부팅 뒤 정상 발화, 반복 9480은 다음 날로, 9479(16:18:34)·출석·복귀·주간 유지.
+→ 1회 정리 뒤에는 플러그인 기본 동작 그대로(정리 로그 0건)
+
+## 8. 크래시
+FATAL EXCEPTION: logcat_all 0, R1 0, R2 0+0; crash 버퍼 com.bounce.tower 0건
+
+## 9. 종료 상태
+com.bounce.tower = purge_hook2.apk (1.1.5+11, 테스트 광고 강제·시험 훅, debug 서명). 앱 데이터에 bt_notif_migration/stale_purge_491_done=true 가 남아 있음 → 같은 에뮬레이터에서 정리 동작을 다시 보려면 플래그 키만 바꾼 시험 빌드가 필요(pm clear 금지).
+POST_NOTIFICATIONS granted=true(시작과 같음). 에뮬레이터 재부팅 2회(R1·R2), 종료·wipe 없음. 다른 앱 설치·삭제·pm clear 없음.

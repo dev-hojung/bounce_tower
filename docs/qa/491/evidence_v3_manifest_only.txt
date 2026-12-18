@@ -1,0 +1,91 @@
+#491 개발 3차 증거 — 매니페스트만 바꾸는 안(C안): ScheduledNotificationReceiver만 선언, 플러그인 부팅 수신기·RECEIVE_BOOT_COMPLETED 제외 (2026-12-18)
+작업 트리: HEAD 6b96998 + AndroidManifest(C안) + pubspec 1.1.5+11. lib/는 시험 빌드 동안만 docs/qa/491/0491_test_hook_lib.diff 임시 적용 후 git apply -R.
+
+## 0. 기기
+$ adb devices
+emulator-5554	device   (API 33)
+
+## 1. 시험 APK (/tmp/bt491c, 저장소 밖. -P debugSign=true, BT_FORCE_TEST_ADS=true, BT_NOTIF_SMOKE=true)
+c0c3f6ba1915e081334a1f172c62870aecae88720140c546645d8d4df13cde83  c_hook.apk
+8524974ccbf1aa42c39e9f9553af5e36845695f70ca186718c99158a91edefc0  /tmp/bt491b/prefix_hook.apk
+8a732e9a13772224013819f2f6a3519a4ba4e5d17dff11bd7ba842a40e6b301d  /tmp/bt491b/fix_hook2.apk
+prefix_hook = 수신기 없음(1.1.4 이하와 같은 조건) / fix_hook2 = 2차 작업 트리(플러그인 부팅 수신기 포함) / c_hook = 3차 작업 트리(C안)
+시험 훅: +60s 단발 9478, +75s 단발 9481, +75s 매일 반복 9480, +360s 단발 9479 (+ 출시 알림 출석 14·복귀·주간)
+2차 증거와 다른 점: 업데이트 전에 지난 시험 알람이 AlarmManager에서 모두 '전달 완료(수신기 없어 버려짐)'될 때까지 기다렸다 (pending past alarms = 0).
+= 실제 1.1.4 사용자 상태(며칠 전 예약이 이미 버려지고 플러그인 캐시에만 남음)와 같은 조건.
+
+## 2. D_v2 — 2차 작업 트리(플러그인 부팅 수신기) : 실제와 같은 조건에서도 지난 예약 일괄 게시 재현
+== D_v2: install -r prefix_hook (receiver 없음 = 1.1.4 조건)
+launch 12-18 16:26:43.000
+12-18 16:26:46.188  5091  5091 I flutter : [notif-smoke] permission=granted
+12-18 16:26:46.191  5091  5091 I flutter : [notif-smoke] scheduled id=9478 in=60s
+12-18 16:26:46.208  5091  5091 I flutter : [notif-smoke] #491 scheduled 9481(+75s) 9480(+75s daily) 9479(+360s)
+pending past alarms before update: 0 (now 2026-12-18 16:28:31)
+alarms pre-update:       17
+origWhen=2026-12-18 16:32:46 origWhen=2026-12-18 19:00:00 origWhen=2026-12-19 19:00:00 origWhen=2026-12-20 16:26:46 origWhen=2026-12-20 19:00:00 origWhen=2026-12-20 20:00:00 origWhen=2026-12-21 19:00:00 origWhen=2026-12-22 19:00:00 origWhen=2026-12-23 19:00:00 origWhen=2026-12-24 19:00:00 origWhen=2026-12-25 19:00:00 origWhen=2026-12-26 19:00:00 origWhen=2026-12-27 19:00:00 origWhen=2026-12-28 19:00:00 origWhen=2026-12-29 19:00:00 origWhen=2026-12-30 19:00:00 origWhen=2026-12-31 19:00:00 
+== install -r fix_hook2.apk at 12-18 16:28:32.000 (앱 미실행)
+alarms post-update:       18
+origWhen=2026-12-18 16:32:46 origWhen=2026-12-18 19:00:00 origWhen=2026-12-19 16:28:01 origWhen=2026-12-19 19:00:00 origWhen=2026-12-20 16:26:46 origWhen=2026-12-20 19:00:00 origWhen=2026-12-20 20:00:00 origWhen=2026-12-21 19:00:00 origWhen=2026-12-22 19:00:00 origWhen=2026-12-23 19:00:00 origWhen=2026-12-24 19:00:00 origWhen=2026-12-25 19:00:00 origWhen=2026-12-26 19:00:00 origWhen=2026-12-27 19:00:00 origWhen=2026-12-28 19:00:00 origWhen=2026-12-29 19:00:00 origWhen=2026-12-30 19:00:00 origWhen=2026-12-31 19:00:00 
+notification_enqueue com.bounce.tower since update:
+12-18 16:28:39.665   496   496 I notification_enqueue: [10193,5591,com.bounce.tower,9478,NULL,0,Notification(c
+12-18 16:28:39.686   496   496 I notification_enqueue: [10193,5591,com.bounce.tower,9481,NULL,0,Notification(c
+12-18 16:28:39.697   496   496 I notification_enqueue: [10193,5591,com.bounce.tower,9480,NULL,0,Notification(c
+12-18 16:28:39.891   496   496 I notification_enqueue: [10193,5591,com.bounce.tower,2147483647,ranker_group,0,
+diff pre/post:
+2a3
+> origWhen=2026-12-19 16:28:01
+
+## 3. D_C — 3차 작업 트리(C안) : 같은 절차
+== D_C: install -r prefix_hook (receiver 없음 = 1.1.4 조건)
+launch 12-18 16:29:39.000
+12-18 16:29:44.768  5772  5772 I flutter : [notif-smoke] permission=granted
+12-18 16:29:44.910  5772  5772 I flutter : [notif-smoke] scheduled id=9478 in=60s
+12-18 16:29:45.328  5772  5772 I flutter : [notif-smoke] #491 scheduled 9481(+75s) 9480(+75s daily) 9479(+360s)
+pending past alarms before update: 0 (now 2026-12-18 16:31:29)
+alarms pre-update:       17
+origWhen=2026-12-18 16:35:44 origWhen=2026-12-18 19:00:00 origWhen=2026-12-19 19:00:00 origWhen=2026-12-20 16:29:44 origWhen=2026-12-20 19:00:00 origWhen=2026-12-20 20:00:00 origWhen=2026-12-21 19:00:00 origWhen=2026-12-22 19:00:00 origWhen=2026-12-23 19:00:00 origWhen=2026-12-24 19:00:00 origWhen=2026-12-25 19:00:00 origWhen=2026-12-26 19:00:00 origWhen=2026-12-27 19:00:00 origWhen=2026-12-28 19:00:00 origWhen=2026-12-29 19:00:00 origWhen=2026-12-30 19:00:00 origWhen=2026-12-31 19:00:00 
+== install -r c_hook.apk at 12-18 16:31:29.000 (앱 미실행)
+alarms post-update:       17
+origWhen=2026-12-18 16:35:44 origWhen=2026-12-18 19:00:00 origWhen=2026-12-19 19:00:00 origWhen=2026-12-20 16:29:44 origWhen=2026-12-20 19:00:00 origWhen=2026-12-20 20:00:00 origWhen=2026-12-21 19:00:00 origWhen=2026-12-22 19:00:00 origWhen=2026-12-23 19:00:00 origWhen=2026-12-24 19:00:00 origWhen=2026-12-25 19:00:00 origWhen=2026-12-26 19:00:00 origWhen=2026-12-27 19:00:00 origWhen=2026-12-28 19:00:00 origWhen=2026-12-29 19:00:00 origWhen=2026-12-30 19:00:00 origWhen=2026-12-31 19:00:00 
+notification_enqueue com.bounce.tower since update:
+diff pre/post:
+(없음)
+→ 업데이트 뒤 60초 게시 0건, 알람 17건 = 업데이트 전 17건(diff 없음: 업데이트로 알람이 지워지지 않고 그대로 유지)
+
+## 4. C안 — 업데이트 전에 걸어 둔 미래 단발(9479, origWhen 16:35:44)이 새 수신기로 게시
+query-receivers BOOT_COMPLETED / MY_PACKAGE_REPLACED → com.bounce.tower 없음 (의도)
+query-receivers -n ScheduledNotificationReceiver → com.bounce.tower/com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver
+12-18 16:40:13.279 I notification_enqueue: [10193,6443,com.bounce.tower,9479,NULL,0,Notification(c
+NotificationRecord(pkg=com.bounce.tower id=9479 importance=3 ... channel=bt_reminders)
+
+## 5. C안 — 재부팅(앱 미실행) 16:40:26 → boot_completed 16:40:55
+재부팅 전 알람 16 / 부팅 60초 뒤 0 (C안의 한계: 앱을 열기 전까지 재예약 없음) / 부팅 뒤 게시 0건 / crash 버퍼 0
+앱 실행 25초 뒤 알람 20 = 출석 14(12-18~12-31 19:00) + 복귀(12-20 16:41:59) + 주간(12-20 20:00) + 시험 4
+16:43:44 notification_enqueue 9478·9480·9481 게시, 반복 9480은 다음 날(12-19 16:43:14)로 재예약. FATAL 0
+
+## 6. C안 — 알림 권한 거부 (pm revoke + set-permission-flags user-set user-fixed, pm clear 없음)
+granted=false flags=[USER_SET|USER_FIXED|...] → [notif-smoke] permission=denied, 예약 4건
+150초 뒤: notification_enqueue 0, 지난 대기 알람 0(소진), FATAL 0, crash 0, 앱 프로세스 유지
+복구: pm grant + clear-permission-flags → granted=true flags=[USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED] (시작 때와 같음)
+
+## 7. 스토어 후보 AAB (훅·dart-define 없음, -P debugSign=true → 업로드 불가, 업로드 키 서명은 대표)
+fff8893d74a1b5e820ae71dfe84bfd0ceb2f286cd581a12f267cba8f61b9e64f  store_candidate_v3_debugsign.aab
+merged manifest: versionCode=11 versionName=1.1.5 / ScheduledNotificationReceiver 1건 / ScheduledNotificationBootReceiver 0건 / RECEIVE_BOOT_COMPLETED 0건 / EXACT_ALARM 0건
+APPLICATION_ID = ca-app-pub-2629679506425191~5778411917
+BOOT_COMPLETED 필터는 androidx.work RescheduleReceiver(android:enabled=false, 라이브러리 기본)에만 있음
+AAB libapp.so: arm64-v8a / armeabi-v7a / x86_64 각각 real(ca-app-pub-2629679506425191/)=2, test(ca-app-pub-3940256099942544)=0
+AAB base/manifest: ScheduledNotification 문자열 1건(Receiver), RECEIVE_BOOT_COMPLETED 0건
+
+## 8. AC4
+No issues found! (ran in 9.3s)
+00:03 +211: All tests passed!
+00:00 +18: All tests passed!   (test/daily_reminder_test.dart, #368)
+
+## 9. A안 패치 갱신
+docs/qa/491/0491_stale_purge_v3.diff: 현재 트리 기준 git apply --check 통과, 적용 결과 매니페스트·Kotlin = 2차 시험 빌드(purge_hook2)와 cmp 동일
+727ee7f24f8e28ce9152bd743a9d808c35ac37d261ad79f26700ea22d174c6f2
+0491_stale_purge.diff(2차 기준)는 현재 트리에 적용되지 않음 → v3로 대체
+
+## 10. 종료 상태
+설치본: c_hook.apk (1.1.5+11, 테스트 광고 강제·시험 훅, debug 서명). POST_NOTIFICATIONS granted=true(시작 때와 같음). 재부팅 1회. 다른 앱 설치·삭제·pm clear 없음.
+git status: M AndroidManifest.xml, M pubspec.yaml, ?? docs/qa/491/ (+ M README.md = 16:24 다른 업무가 수정, 이번 업무 아님·손대지 않음)
