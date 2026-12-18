@@ -1,0 +1,376 @@
+diff --git a/android/app/build.gradle.kts b/android/app/build.gradle.kts
+index de9378c..2a44680 100644
+--- a/android/app/build.gradle.kts
++++ b/android/app/build.gradle.kts
+@@ -1,6 +1,7 @@
+ import java.util.Properties
+ import java.io.FileInputStream
+ import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
++import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+ 
+ // 릴리스 서명 — android/key.properties(gitignore 대상)가 있으면 그 키로 서명하고,
+ // 없으면 debug 키로 폴백한다(로컬에서 flutter run --release가 그대로 되도록).
+@@ -24,8 +25,8 @@ plugins {
+     id("com.google.gms.google-services")
+     id("com.google.firebase.crashlytics")
+     // END: FlutterFire Configuration
+-    id("kotlin-android")
+-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
++    // #478: AGP 9 built-in Kotlin을 쓰므로 kotlin-android(KGP)를 적용하지 않는다.
++    // The Flutter Gradle Plugin must be applied after the Android Gradle plugin.
+     id("dev.flutter.flutter-gradle-plugin")
+ }
+ 
+@@ -42,10 +43,6 @@ android {
+         targetCompatibility = JavaVersion.VERSION_17
+     }
+ 
+-    kotlinOptions {
+-        jvmTarget = JavaVersion.VERSION_17.toString()
+-    }
+-
+     defaultConfig {
+         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+         applicationId = "com.bounce.tower"
+@@ -72,9 +69,14 @@ android {
+         release {
+             // #474 Play 권고(R8 최적화): Flutter Gradle 플러그인 기본값에 기대지 않고 명시한다.
+             // 코드 축소·난독화(R8)와 리소스 축소를 켠다. 최적화된 리소스 축소는
+-            // gradle.properties의 android.r8.optimizedResourceShrinking(AGP 8.12+)로 켠다.
++            // #478: AGP 9부터 기본값이라 gradle.properties 속성(android.r8.optimizedResourceShrinking)을 뺐다.
+             isMinifyEnabled = true
+             isShrinkResources = true
++            // #478: AGP 9 R8 strict full mode에서 Room(WorkManager) 생성자 보존. proguard-rules.pro 참고.
++            proguardFiles(
++                getDefaultProguardFile("proguard-android-optimize.txt"),
++                "proguard-rules.pro",
++            )
+             // #474: debug 서명 시험 빌드(-P debugSign=true)는 R8 mapping을 Crashlytics로 올리지 않는다.
+             // 스토어 업로드 빌드(key.properties 사용)만 올려서 운영 크래시 심볼화에 쓴다.
+             configure<CrashlyticsExtension> {
+@@ -90,6 +92,13 @@ android {
+     }
+ }
+ 
++// #478: kotlinOptions(옛 DSL) → kotlin { compilerOptions } (Flutter 3.50 템플릿과 같은 형식)
++kotlin {
++    compilerOptions {
++        jvmTarget = JvmTarget.JVM_17
++    }
++}
++
+ flutter {
+     source = "../.."
+ }
+diff --git a/android/app/proguard-rules.pro b/android/app/proguard-rules.pro
+new file mode 100644
+index 0000000..d9b56f9
+--- /dev/null
++++ b/android/app/proguard-rules.pro
+@@ -0,0 +1,5 @@
++# #478 AGP 9(R8 strict full mode) 대응.
++# AGP 9 R8은 "-keep class X"만으로 기본 생성자를 보존하지 않는다. WorkManager(Room)가 리플렉션으로
++# 만드는 WorkDatabase_Impl 생성자가 지워져 release 빌드가 실행 직후 크래시했다
++# (androidx.startup.InitializationProvider → "Failed to create an instance of androidx.work.impl.WorkDatabase").
++-keep class * extends androidx.room.RoomDatabase { <init>(); }
+diff --git a/android/gradle.properties b/android/gradle.properties
+index e97483a..3e61d1f 100644
+--- a/android/gradle.properties
++++ b/android/gradle.properties
+@@ -1,5 +1,10 @@
+ org.gradle.jvmargs=-Xmx8G -XX:MaxMetaspaceSize=4G -XX:ReservedCodeCacheSize=512m -XX:+HeapDumpOnOutOfMemoryError
+ android.useAndroidX=true
+-# #474 Play 권고 "최적화된 리소스 축소": R8이 코드와 리소스 참조를 함께 분석해 안 쓰는 리소스를 뺀다.
+-# AGP 8.12+에서 이 속성으로 켜고, AGP 9.0부터는 기본값이다. 빌드·실행 검증 결과는 docs/android15_edge_to_edge.md.
+-android.r8.optimizedResourceShrinking=true
++# #478: AGP 9 built-in Kotlin·새 DSL을 명시적으로 켠다. 이 줄이 없으면 Flutter 3.50 마이그레이터가
++# 빌드 때 builtInKotlin=false·newDsl=false를 자동으로 덧붙인다(disable_built_in_kotlin_migration.dart).
++android.builtInKotlin=true
++android.newDsl=true
++# #478 임시 우회: flutter_inappwebview_android 1.1.3(최신)의 build.gradle:44가
++# getDefaultProguardFile('proguard-android.txt')를 써서 AGP 9에서 평가 단계 오류가 난다.
++# 라이브러리 모듈은 자체 minify를 하지 않으므로 앱 결과물에는 영향이 없다(추정). 플러그인이 고쳐지면 뺀다.
++android.r8.proguardAndroidTxt.disallowed=false
+diff --git a/android/gradle/wrapper/gradle-wrapper.properties b/android/gradle/wrapper/gradle-wrapper.properties
+index e4ef43f..76d4386 100644
+--- a/android/gradle/wrapper/gradle-wrapper.properties
++++ b/android/gradle/wrapper/gradle-wrapper.properties
+@@ -2,4 +2,4 @@ distributionBase=GRADLE_USER_HOME
+ distributionPath=wrapper/dists
+ zipStoreBase=GRADLE_USER_HOME
+ zipStorePath=wrapper/dists
+-distributionUrl=https\://services.gradle.org/distributions/gradle-8.14-all.zip
++distributionUrl=https\://services.gradle.org/distributions/gradle-9.5.0-all.zip
+diff --git a/android/settings.gradle.kts b/android/settings.gradle.kts
+index 5d1d0f3..1ddc2c5 100644
+--- a/android/settings.gradle.kts
++++ b/android/settings.gradle.kts
+@@ -19,16 +19,14 @@ pluginManagement {
+ 
+ plugins {
+     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
+-    // #474: 8.11.1 → 8.13.2. android.r8.optimizedResourceShrinking(gradle.properties)을
+-    //   쓰려면 8.12 이상이 필요하다. AGP 9는 built-in Kotlin·새 DSL 전환이 필요해 보류
+-    //   (docs/android15_edge_to_edge.md 4장). Gradle 8.14(wrapper)는 8.13 요구 조건(8.13+) 충족.
+-    id("com.android.application") version "8.13.2" apply false
++    // #478: 8.13.2 → 9.3.1 (Flutter 3.50.3 템플릿 기본값). Kotlin은 AGP 내장(built-in Kotlin)을 쓴다.
++    //   Gradle 9.5.0(wrapper)은 AGP 9.3 요구 조건 충족. docs/upgrade_flutter350_agp9.md
++    id("com.android.application") version "9.3.1" apply false
+     // START: FlutterFire Configuration
+     id("com.google.gms.google-services") version("4.4.4") apply false
+     // Crashlytics: 난독화된 릴리스 빌드의 스택트레이스를 심볼화하려면 필요.
+     id("com.google.firebase.crashlytics") version("3.0.6") apply false
+     // END: FlutterFire Configuration
+-    id("org.jetbrains.kotlin.android") version "2.2.20" apply false
+ }
+ 
+ include(":app")
+diff --git a/ios/Podfile.lock b/ios/Podfile.lock
+index 1f4fb7a..b7709cc 100644
+--- a/ios/Podfile.lock
++++ b/ios/Podfile.lock
+@@ -1638,17 +1638,17 @@ EXTERNAL SOURCES:
+ 
+ SPEC CHECKSUMS:
+   abseil: a05cc83bf02079535e17169a73c5be5ba47f714b
+-  app_tracking_transparency: e169b653478da7bb15a6c61209015378ca73e375
++  app_tracking_transparency: 3d84f147f67ca82d3c15355c36b1fa6b66ca7c92
+   AppAuth: 3a08d0739dfbebc98104f5baa69d23201122bfd9
+   AppCheckCore: e215d35177a9cf469927863e69c13e220df32a8b
+   BoringSSL-GRPC: dded2a44897e45f28f08ae87a55ee4bcd19bc508
+-  cloud_firestore: f3c9a905376c42b2a55b1f88c39656a5cccb2419
++  cloud_firestore: 3f0a8af2d865cade8f7db11bc2a419bd66a7237e
+   Firebase: 5523dd53ebe603451b4e1befcd99fa20a5c015cd
+-  firebase_analytics: 894010794ae817b324e9726024db763607942220
+-  firebase_auth: 8c86ebb960d57cd0841ce4dd8e14c2a550406317
+-  firebase_core: 9bb8d013f9b36a31d32e34629e5348dd51d8e35e
+-  firebase_crashlytics: 09c4988fa79b9c8645c70f56f7c4637b8626dc5e
+-  firebase_remote_config: dfc806aaa037cce5c60398406c05434706097939
++  firebase_analytics: eabab995ffa6e93bf1888e573eda3a8264c0f30f
++  firebase_auth: 4c0f66df5d18671fd5ce6d6e9eb5ebdb653e03e5
++  firebase_core: 22b31970001508f6e63945bedcb7b9de68819aa5
++  firebase_crashlytics: f849aa211acedd808e8edc055d57d5aaeb7a2633
++  firebase_remote_config: 990169a8da90a9622619cf94dbab7118156b3bf8
+   FirebaseABTesting: 7060ad22592c1ae86cccf9cc0f886f470084cbd5
+   FirebaseAnalytics: 651ecdc96c7dd8df0c15d55b6c6b70f78c2987b9
+   FirebaseAppCheckInterop: 8c2fe8b563377bd948ee6acc2871fe2dfb3a034a
+@@ -1665,14 +1665,14 @@ SPEC CHECKSUMS:
+   FirebaseRemoteConfigInterop: 3cbd659033c3129ea81a756a52e4bf1cfc20c3a7
+   FirebaseSessions: 3eaac5fd8077513b95f9723efd940438e3e35fb2
+   FirebaseSharedSwift: 9d9404eea60b650d3e549898bfebbb8f665fe601
+-  Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
+-  flutter_inappwebview_ios: 6f63631e2c62a7c350263b13fa5427aedefe81d4
+-  flutter_local_notifications: eda81afddbf18f8589f6ec069ce593c4c6378769
+-  flutter_native_splash: df59bb2e1421aa0282cb2e95618af4dcb0c56c29
+-  flutter_timezone: ac3da59ac941ff1c98a2e1f0293420e020120282
++  Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
++  flutter_inappwebview_ios: b89ba3482b96fb25e00c967aae065701b66e9b99
++  flutter_local_notifications: 643a3eda1ce1c0599413ca31672536d423dee214
++  flutter_native_splash: c32d145d68aeda5502d5f543ee38c192065986cf
++  flutter_timezone: 7c838e17ffd4645d261e87037e5bebf6d38fe544
+   Google-Mobile-Ads-SDK: 7692126a35ed859f20635af281c50a2162be8bea
+-  google_mobile_ads: e0c300fcd472c3fa5a00d6cca8b0c65bbbb15faf
+-  google_sign_in_ios: 7336a3372ea93ea56a21e126a0055ffca3723601
++  google_mobile_ads: bab325fd4e31c9705cab0cb298e4f5a9bdb7370f
++  google_sign_in_ios: 000870aa06da9b28d1d0bf7ef70ff0213059dd28
+   GoogleAdsOnDeviceConversion: e3b71da24ff4cf01cf520756ac1c2b93c07b86ff
+   GoogleAppMeasurement: d70df385587c4175fc0836c11e413d5cbcaa3c7b
+   GoogleDataTransport: a24e58982ab3ba2f64d79613e027fe7f57e88539
+@@ -1689,8 +1689,8 @@ SPEC CHECKSUMS:
+   PromisesObjC: 752c3227f599e3467650e47ea36f433eeb10c273
+   PromisesSwift: 217dea0fd5d2ad65222a109c48698add13cc1c5b
+   RecaptchaInterop: 11e0b637842dfb48308d242afc3f448062325aba
+-  shared_preferences_foundation: 5086985c1d43c5ba4d5e69a4e8083a389e2909e6
+-  webview_flutter_wkwebview: 29eb20d43355b48fe7d07113835b9128f84e3af4
++  shared_preferences_foundation: 7036424c3d8ec98dfe75ff1667cb0cd531ec82bb
++  webview_flutter_wkwebview: 8ebf4fded22593026f7dbff1fbff31ea98573c8d
+ 
+ PODFILE CHECKSUM: 9dc290639233c9625fcf048b2b27764a754882e0
+ 
+diff --git a/pubspec.lock b/pubspec.lock
+index da624ec..51b2420 100644
+--- a/pubspec.lock
++++ b/pubspec.lock
+@@ -85,10 +85,10 @@ packages:
+     dependency: transitive
+     description:
+       name: clock
+-      sha256: fddb70d9b5277016c77a80201021d40a2247104d9f4aa7bab7157b7e3f05b84b
++      sha256: e51d50bca3217c9a9fa2b41a30e4a38971133f5f9ec7a3d57bae095007f1d28e
+       url: "https://pub.dev"
+     source: hosted
+-    version: "1.1.2"
++    version: "1.1.3"
+   cloud_firestore:
+     dependency: "direct main"
+     description:
+@@ -468,10 +468,10 @@ packages:
+     dependency: transitive
+     description:
+       name: google_sign_in_android
+-      sha256: df5c15533814ed20b7d9e1c5a40a73f174e5d5017bd2669b1c72fb6596fde812
++      sha256: a67815e872aaaccfca83fea047c3c930d9ba0ba4aade9aaf8dfd41960a63673d
+       url: "https://pub.dev"
+     source: hosted
+-    version: "7.2.11"
++    version: "7.2.20"
+   google_sign_in_ios:
+     dependency: transitive
+     description:
+@@ -528,6 +528,22 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "4.8.0"
++  jni:
++    dependency: transitive
++    description:
++      name: jni
++      sha256: d8a582a3d24d7445b96497f9b0a02c6b12d58f3d8100135c35f5b0d4a6e8fdc6
++      url: "https://pub.dev"
++    source: hosted
++    version: "1.3.0"
++  jni_util:
++    dependency: transitive
++    description:
++      name: jni_util
++      sha256: "1ba86da04a5f2bf18fde2edb235587e70c5b0fc5bd4ba955f46b00942c3fc35f"
++      url: "https://pub.dev"
++    source: hosted
++    version: "1.0.0"
+   json_annotation:
+     dependency: transitive
+     description:
+@@ -568,14 +584,22 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "6.1.0"
++  listen:
++    dependency: transitive
++    description:
++      name: listen
++      sha256: "47501a08016a43fcad79252439d723f50f14f88fa7bfd8a177e0a417e5c9e1f2"
++      url: "https://pub.dev"
++    source: hosted
++    version: "1.0.1"
+   matcher:
+     dependency: transitive
+     description:
+       name: matcher
+-      sha256: "12956d0ad8390bbcc63ca2e1469c0619946ccb52809807067a7020d57e647aa6"
++      sha256: "31bd099b47c10cd1aeb55146a2d46ce0277630ecef3f7dae54ad7873f36696cd"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "0.12.18"
++    version: "0.12.20"
+   material_color_utilities:
+     dependency: transitive
+     description:
+@@ -588,10 +612,18 @@ packages:
+     dependency: transitive
+     description:
+       name: meta
+-      sha256: "23f08335362185a5ea2ad3a4e597f1375e78bce8a040df5c600c8d3552ef2394"
++      sha256: "307249ce4ff29d58a18e97f6345f539382eb9c9c29ecda628900f31de0443dd9"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "1.17.0"
++    version: "1.19.0"
++  package_config:
++    dependency: transitive
++    description:
++      name: package_config
++      sha256: ffcf4cf3d6c0b74ac43708d9f56625506e8a68aa935abe9d267a7330f320eb5d
++      url: "https://pub.dev"
++    source: hosted
++    version: "3.0.0"
+   path:
+     dependency: transitive
+     description:
+@@ -668,10 +700,10 @@ packages:
+     dependency: transitive
+     description:
+       name: shared_preferences_android
+-      sha256: e8d4762b1e2e8578fc4d0fd548cebf24afd24f49719c08974df92834565e2c53
++      sha256: "137dedccacb394b8f470d6c9b435ffc3d33faaa6ce2949c4f54a61007d64396d"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "2.4.23"
++    version: "2.5.5"
+   shared_preferences_foundation:
+     dependency: transitive
+     description:
+@@ -729,10 +761,10 @@ packages:
+     dependency: transitive
+     description:
+       name: stack_trace
+-      sha256: "8b27215b45d22309b5cddda1aa2b19bdfec9df0e765f2de506401c071d38d1b1"
++      sha256: "277654b3034d17ac6f9f1cb5595db011b1d5d41e8806866db28e0abaa101c490"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "1.12.1"
++    version: "1.12.2"
+   stream_channel:
+     dependency: transitive
+     description:
+@@ -761,10 +793,10 @@ packages:
+     dependency: transitive
+     description:
+       name: test_api
+-      sha256: "93167629bfc610f71560ab9312acdda4959de4df6fac7492c89ff0d3886f6636"
++      sha256: "0a10344e901e5b2e63819567951cb6a06673ed6b84f40462188ff5a0c41f371f"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "0.7.9"
++    version: "0.7.14"
+   timezone:
+     dependency: "direct main"
+     description:
+@@ -793,10 +825,10 @@ packages:
+     dependency: transitive
+     description:
+       name: vector_math
+-      sha256: d530bd74fea330e6e364cda7a85019c434070188383e1cd8d9777ee586914c5b
++      sha256: fa49e1674cb84acb900141714e6c6e1f9ae099827c24d141430ff6819db4e1bc
+       url: "https://pub.dev"
+     source: hosted
+-    version: "2.2.0"
++    version: "2.4.4"
+   vm_service:
+     dependency: transitive
+     description:
+@@ -825,10 +857,10 @@ packages:
+     dependency: transitive
+     description:
+       name: webview_flutter_android
+-      sha256: ad5182eff9a550925330cb9f0cb038eddfdd5712aba8b77aa0f0400e50f6e688
++      sha256: "4de8b3d1ff4ebe1bdb42e68a5e4f809194a3cb0117a8f495f590004f00da3964"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "4.12.0"
++    version: "4.14.1"
+   webview_flutter_platform_interface:
+     dependency: transitive
+     description:
+@@ -870,5 +902,5 @@ packages:
+     source: hosted
+     version: "3.1.3"
+ sdks:
+-  dart: ">=3.11.0 <4.0.0"
+-  flutter: ">=3.41.0"
++  dart: ">=3.13.0-0 <4.0.0"
++  flutter: ">=3.44.0"
+diff --git a/pubspec.yaml b/pubspec.yaml
+index 5d06b97..cbd850a 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -109,6 +109,10 @@ flutter_native_splash:
+ 
+ # The following section is specific to Flutter packages.
+ flutter:
++  # #478: Flutter 3.50은 iOS Swift Package Manager 연동을 기본으로 켠다. 이번 업그레이드는
++  # CocoaPods를 유지한다(SPM 전환은 별도 업무). docs/upgrade_flutter350_agp9.md 6장.
++  config:
++    enable-swift-package-manager: false
+ 
+   # The following line ensures that the Material Icons font is
+   # included with your application, so that you can use the icons in

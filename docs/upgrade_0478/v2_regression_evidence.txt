@@ -1,0 +1,49 @@
+# #478 QA 재검수용 증거 (2026-12-18, Flutter 3.50.3 / AGP 9.3.1, release + -P debugSign=true + --dart-define=BT_FORCE_TEST_ADS=true)
+# adb devices
+  List of devices attached
+  emulator-5554	device
+  
+
+## 1. 광고 단위 ID 포함 여부 (strings libapp.so / App.framework/App)
+  이전 시험 APK(f7_agp9_fix.apk, 플래그 없음)  arm64 libapp.so: 실제 단위(ca-app-pub-2629679506425191/)=2, 테스트 단위=0  ← QA 지적 재현
+  v2_final.apk arm64-v8a: 실제 단위=0 테스트 단위=2
+  v2_final.apk armeabi-v7a: 실제 단위=0 테스트 단위=2
+  v2_final.apk x86_64: 실제 단위=0 테스트 단위=2
+  v2 Runner.app App.framework/App: 실제 단위=0 테스트 단위=2
+  ※ AndroidManifest/Info.plist의 AdMob '앱 ID'(~ 형식)는 그대로다. Google 테스트 광고 단위는 어떤 앱 ID와도 함께 쓸 수 있다.
+
+## 2. 실행 로그 (logcat 발췌, 앱 pid만)
+  12-18 11:45:52.014 23121 23121 I FirebaseCrashlytics: Initializing Firebase Crashlytics 20.1.0 for com.bounce.tower
+  12-18 11:45:52.142 23121 23121 I FirebaseInitProvider: FirebaseApp initialization successful
+  12-18 11:45:55.062 23121 23121 I flutter : [ads] unit_set=test
+  12-18 11:45:55.088 23121 23305 I Ads     : This request is sent from a test device.
+  12-18 11:45:55.115 23121 23305 I Ads     : This request is sent from a test device.
+  launch2.txt:12-18 12:20:55.890  8372  8372 I flutter : [ads] unit_set=test
+  launch3.txt:12-18 12:23:13.372  8972  8972 I flutter : [ads] unit_set=test
+  FATAL/AndroidRuntime(com.bounce.tower): launch1=0 launch2=0 launch3=0
+
+## 3. 광고 화면 전환 (dumpsys window mCurrentFocus)
+  보상형(revive) 탭 후: com.bounce.tower/com.google.android.gms.ads.AdActivity → 'Test Ad' 라벨, 'Reward granted' 후 X → MainActivity, 하트 1개로 이어하기
+  전면(Retry, 4번째 판 이후) : AdActivity 'Test Ad' 라벨 → X → MainActivity, 새 판 시작(DEPTH 0)
+
+## 4. 알림 예약 (dumpsys alarm, 앱 재시작 20초 후)
+  type=RTC_WAKEUP origWhen=2026-12-18 19:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+  type=RTC_WAKEUP origWhen=2026-12-19 19:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+  type=RTC_WAKEUP origWhen=2026-12-20 12:21:01.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+  type=RTC_WAKEUP origWhen=2026-12-20 19:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+  type=RTC_WAKEUP origWhen=2026-12-20 20:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+  type=RTC_WAKEUP origWhen=2026-12-21 19:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+  type=RTC_WAKEUP origWhen=2026-12-22 19:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+  type=RTC_WAKEUP origWhen=2026-12-23 19:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+  type=RTC_WAKEUP origWhen=2026-12-24 19:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+  type=RTC_WAKEUP origWhen=2026-12-25 19:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+  type=RTC_WAKEUP origWhen=2026-12-26 19:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+  type=RTC_WAKEUP origWhen=2026-12-27 19:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+  type=RTC_WAKEUP origWhen=2026-12-28 19:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+  type=RTC_WAKEUP origWhen=2026-12-29 19:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+  type=RTC_WAKEUP origWhen=2026-12-30 19:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+  type=RTC_WAKEUP origWhen=2026-12-31 19:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+  POST_NOTIFICATIONS: granted=true (이전 시험에서 허용된 상태 유지)
+
+## 5. 정책 링크
+  개인정보처리방침·이용약관 탭 → ActivityTaskManager: START act=android.intent.action.VIEW dat=https://dev-hojung.github.io/... cmp=com.android.chrome (2건)

@@ -1,0 +1,40 @@
+12-18 11:18:38.504   835   835 D ImsResolver: maybeAddedImsService, packageName: com.bounce.tower
+12-18 11:18:38.590   493   493 W AlarmManager: Package com.bounce.tower, uid 10193 lost permission to set exact alarms!
+12-18 11:18:38.706   493  2278 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bounce.tower/com.bouncetower.bounce_tower.MainActivity} from uid 2000
+12-18 11:18:39.042  7395 22019 I ProximityAuth: [RecentAppsMediator] Package added: (user=UserHandle{0}) com.bounce.tower
+12-18 11:18:39.275   493   520 I ActivityManager: Start proc 22028:com.bounce.tower/u0a193 for next-top-activity {com.bounce.tower/com.bouncetower.bounce_tower.MainActivity}
+12-18 11:18:39.484   493   539 E VerityUtils: Failed to measure fs-verity, errno 1: /data/app/~~h0Fki5grCau_0ptMncYI2g==/com.bounce.tower-jXqL1DQefC1Ee1-ePepI9Q==/base.apk
+12-18 11:18:39.638 22028 22028 D nativeloader: Configuring classloader-namespace for other apk /system_ext/framework/androidx.window.extensions.jar. target_sdk_version=36, uses_libraries=ALL, library_path=/data/app/~~h0Fki5grCau_0ptMncYI2g=
+12-18 11:18:39.668 22028 22028 D nativeloader: Configuring classloader-namespace for other apk /system_ext/framework/androidx.window.sidecar.jar. target_sdk_version=36, uses_libraries=ALL, library_path=/data/app/~~h0Fki5grCau_0ptMncYI2g==/c
+12-18 11:18:39.672 22028 22028 D nativeloader: Configuring classloader-namespace for other apk /data/app/~~h0Fki5grCau_0ptMncYI2g==/com.bounce.tower-jXqL1DQefC1Ee1-ePepI9Q==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/da
+12-18 11:18:39.712 22028 22028 V GraphicsEnvironment: ANGLE Developer option for 'com.bounce.tower' set to: 'default'
+12-18 11:18:39.717 22028 22028 V GraphicsEnvironment: ANGLE GameManagerService for com.bounce.tower: false
+12-18 11:18:39.787 22028 22028 I FirebaseCrashlytics: Initializing Firebase Crashlytics 20.1.0 for com.bounce.tower
+12-18 11:18:39.891   493  2277 D CoreBackPreview: Window{a0754c3 u0 Splash Screen com.bounce.tower}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@24eb204, mPriority=0}
+12-18 11:18:39.990 22028 22028 I FirebaseInitProvider: FirebaseApp initialization successful
+12-18 11:18:40.376 22028 22056 I FirebaseCrashlytics: Saved version control info
+12-18 11:18:40.404  7395 22044 W SQLiteLog: (28) double-quoted string literal: "com.bounce.tower"
+12-18 11:18:41.093   493   539 E VerityUtils: Failed to measure fs-verity, errno 1: /data/app/~~h0Fki5grCau_0ptMncYI2g==/com.bounce.tower-jXqL1DQefC1Ee1-ePepI9Q==/base.apk
+12-18 11:18:41.284 22028 22028 W om.bounce.tower: type=1400 audit(0.0:24617): avc: denied { read } for name="max_map_count" dev="proc" ino=665146 scontext=u:r:untrusted_app:s0:c193,c256,c512,c768 tcontext=u:object_r:proc_max_map_count:s0 tc
+12-18 11:18:41.395 22028 22047 W om.bounce.tower: ClassLoaderContext classpath size mismatch. expected=16, found=2 (DLC[];PCL[base.apk*3848385954:base.apk!classes2.dex*3685881000:base.apk!classes3.dex*2546269194:base.apk!classes4.dex*418026
+12-18 11:18:41.513  7395 19949 I PhenotypeResourceReader: unable to find any Phenotype resource metadata for com.bounce.tower
+12-18 11:18:41.527 22028 22086 I FA      :   adb shell setprop debug.firebase.analytics.app com.bounce.tower
+12-18 11:18:41.670 22028 22028 D FirebaseSessions: App foregrounded on com.bounce.tower
+12-18 11:18:41.670 22028 22028 D FirebaseSessions: Process com.bounce.tower is stale
+12-18 11:18:41.673 22028 22058 D FirebaseSessions: Process com.bounce.tower is stale
+12-18 11:18:41.708   493   680 D CoreBackPreview: Window{f1d521d u0 com.bounce.tower/com.bouncetower.bounce_tower.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@aa23
+12-18 11:18:42.111 22028 22094 W om.bounce.tower: ClassLoaderContext classpath size mismatch. expected=16, found=2 (DLC[];PCL[base.apk*3848385954:base.apk!classes2.dex*3685881000:base.apk!classes3.dex*2546269194:base.apk!classes4.dex*418026
+12-18 11:18:42.357   493   557 D ConnectivityService: requestNetwork for uid/pid:10193/22028 activeRequest: null callbackRequest: 1752 [NetworkRequest [ REQUEST id=1753, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 1
+12-18 11:18:42.361   493   611 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=1753, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10193 RequestorUid: 10193 RequestorPkg: com.bounce.tower UnderlyingNetwo
+12-18 11:18:42.361   493   611 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=1753, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10193 RequestorUid: 10193 RequestorPkg: com.bounce.tower Underl
+12-18 11:18:42.361   493   611 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=1753, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10193 RequestorUid: 10193 RequestorPkg: com.bounce.tower Underlyi
+12-18 11:18:42.361   493   611 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=1753, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10193 RequestorUid: 10193 RequestorPkg: com.bounce.tower Un
+12-18 11:18:43.080   493   520 I ActivityManager: Start proc 22129:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i86 for  {com.bounce.tower/org.chromium.content.app.SandboxedProcessServi
+12-18 11:18:43.806   493   680 D ConnectivityService: requestNetwork for uid/pid:10193/22028 activeRequest: null callbackRequest: 1754 [NetworkRequest [ REQUEST id=1755, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 1
+12-18 11:18:43.809   493   611 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=1755, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10193 RequestorUid: 10193 RequestorPkg: com.bounce.tower UnderlyingNetwo
+12-18 11:18:43.809   493   611 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=1755, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10193 RequestorUid: 10193 RequestorPkg: com.bounce.tower Underl
+12-18 11:18:43.809   493   611 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=1755, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10193 RequestorUid: 10193 RequestorPkg: com.bounce.tower Underlyi
+12-18 11:18:43.809   493   611 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=1755, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10193 RequestorUid: 10193 RequestorPkg: com.bounce.tower Un
+12-18 11:18:44.445 22028 22028 D InAppWebView: Using InAppWebViewClientCompat implementation
+12-18 11:18:44.727   493   508 I ActivityTaskManager: Displayed com.bounce.tower/com.bouncetower.bounce_tower.MainActivity: +5s951ms
+12-18 11:18:44.727   493   508 I ActivityTaskManager: Fully drawn com.bounce.tower/com.bouncetower.bounce_tower.MainActivity: +5s951ms

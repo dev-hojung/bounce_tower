@@ -1,0 +1,162 @@
+diff --git a/ios/Runner.xcodeproj/project.pbxproj b/ios/Runner.xcodeproj/project.pbxproj
+index e0cab56..ef60d47 100644
+--- a/ios/Runner.xcodeproj/project.pbxproj
++++ b/ios/Runner.xcodeproj/project.pbxproj
+@@ -395,7 +395,7 @@
+ 			);
+ 			runOnlyForDeploymentPostprocessing = 0;
+ 			shellPath = /bin/sh;
+-			shellScript = "\n#!/bin/bash\nPATH=\"${PATH}:$FLUTTER_ROOT/bin:${PUB_CACHE}/bin:$HOME/.pub-cache/bin\"\n\nif [ -n \"$PODS_ROOT\" ] && [ -f \"$PODS_ROOT/FirebaseCrashlytics/run\" ]; then\n  # CocoaPods installation.\n  PATH_TO_CRASHLYTICS_UPLOAD_SCRIPT=\"$PODS_ROOT/FirebaseCrashlytics/run\"\nelif [ -n \"$BUILD_DIR\" ] && [ -f \"$BUILD_DIR/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\" ]; then\n  # Swift Package Manager installation. Flutter resolves Swift Package Manager\n  # checkouts into \"$BUILD_DIR/SourcePackages\" (i.e. \"<project>/[ios|macos]/build/SourcePackages\"),\n  # rather than the Xcode DerivedData directory used for a plain Xcode project.\n  PATH_TO_CRASHLYTICS_UPLOAD_SCRIPT=\"$BUILD_DIR/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\"\nelse\n  # Fall back to the Xcode DerivedData directory in case Swift Package Manager\n  # checkouts are not resolved relative to \"$BUILD_DIR\" (older/alternative setups).\n  # Cannot use \"BUILD_DIR%/Build/*\" as per Firebase documentation, it points to \"flutter-project/build/ios/*\" path which doesn't have run script\n  DERIVED_DATA_PATH=$(echo \"$BUILD_ROOT\" | sed -E 's|(.*DerivedData/[^/]+).*|\\1|')\n  PATH_TO_CRASHLYTICS_UPLOAD_SCRIPT=\"${DERIVED_DATA_PATH}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\"\n\n  if [ ! -f \"$PATH_TO_CRASHLYTICS_UPLOAD_SCRIPT\" ]; then\n    # Last resort: search both known Swift Package Manager checkout roots in case\n    # the exact expected layout above does not match this Xcode/Flutter version.\n    FOUND_UPLOAD_SCRIPT=$(find \"$BUILD_DIR\" \"${DERIVED_DATA_PATH}\" -type f -path '*firebase-ios-sdk/Crashlytics/run' -print -quit 2>/dev/null)\n    if [ -n \"$FOUND_UPLOAD_SCRIPT\" ]; then\n      PATH_TO_CRASHLYTICS_UPLOAD_SCRIPT=\"$FOUND_UPLOAD_SCRIPT\"\n    fi\n  fi\nfi\n\n# Command to upload symbols script used to upload symbols to Firebase server\nflutterfire upload-crashlytics-symbols --upload-symbols-script-path=\"$PATH_TO_CRASHLYTICS_UPLOAD_SCRIPT\" --platform=ios --apple-project-path=\"${SRCROOT}\" --env-platform-name=\"${PLATFORM_NAME}\" --env-configuration=\"${CONFIGURATION}\" --env-project-dir=\"${PROJECT_DIR}\" --env-built-products-dir=\"${BUILT_PRODUCTS_DIR}\" --env-dwarf-dsym-folder-path=\"${DWARF_DSYM_FOLDER_PATH}\" --env-dwarf-dsym-file-name=\"${DWARF_DSYM_FILE_NAME}\" --env-infoplist-path=\"${INFOPLIST_PATH}\" --default-config=default\n";
++			shellScript = "\n#!/bin/bash\nPATH=\"${PATH}:$FLUTTER_ROOT/bin:${PUB_CACHE}/bin:$HOME/.pub-cache/bin\"\n\n# #478: test builds (--dart-define=BT_FORCE_TEST_ADS=true) never upload dSYMs to Crashlytics.\n# Store builds (no such define) fall through to the upload below unchanged.\nif [ -n \"${DART_DEFINES}\" ] && echo \"${DART_DEFINES}\" | tr ',' '\\n' | while read -r d; do echo \"$d\" | /usr/bin/base64 -D 2>/dev/null; echo; done | grep -qx 'BT_FORCE_TEST_ADS=true'; then\n  echo \"note: BT_FORCE_TEST_ADS=true test build - skipping Crashlytics dSYM upload (#478)\"\n  exit 0\nfi\n\nif [ -n \"$PODS_ROOT\" ] && [ -f \"$PODS_ROOT/FirebaseCrashlytics/run\" ]; then\n  # CocoaPods installation.\n  PATH_TO_CRASHLYTICS_UPLOAD_SCRIPT=\"$PODS_ROOT/FirebaseCrashlytics/run\"\nelif [ -n \"$BUILD_DIR\" ] && [ -f \"$BUILD_DIR/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\" ]; then\n  # Swift Package Manager installation. Flutter resolves Swift Package Manager\n  # checkouts into \"$BUILD_DIR/SourcePackages\" (i.e. \"<project>/[ios|macos]/build/SourcePackages\"),\n  # rather than the Xcode DerivedData directory used for a plain Xcode project.\n  PATH_TO_CRASHLYTICS_UPLOAD_SCRIPT=\"$BUILD_DIR/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\"\nelse\n  # Fall back to the Xcode DerivedData directory in case Swift Package Manager\n  # checkouts are not resolved relative to \"$BUILD_DIR\" (older/alternative setups).\n  # Cannot use \"BUILD_DIR%/Build/*\" as per Firebase documentation, it points to \"flutter-project/build/ios/*\" path which doesn't have run script\n  DERIVED_DATA_PATH=$(echo \"$BUILD_ROOT\" | sed -E 's|(.*DerivedData/[^/]+).*|\\1|')\n  PATH_TO_CRASHLYTICS_UPLOAD_SCRIPT=\"${DERIVED_DATA_PATH}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\"\n\n  if [ ! -f \"$PATH_TO_CRASHLYTICS_UPLOAD_SCRIPT\" ]; then\n    # Last resort: search both known Swift Package Manager checkout roots in case\n    # the exact expected layout above does not match this Xcode/Flutter version.\n    FOUND_UPLOAD_SCRIPT=$(find \"$BUILD_DIR\" \"${DERIVED_DATA_PATH}\" -type f -path '*firebase-ios-sdk/Crashlytics/run' -print -quit 2>/dev/null)\n    if [ -n \"$FOUND_UPLOAD_SCRIPT\" ]; then\n      PATH_TO_CRASHLYTICS_UPLOAD_SCRIPT=\"$FOUND_UPLOAD_SCRIPT\"\n    fi\n  fi\nfi\n\n# Command to upload symbols script used to upload symbols to Firebase server\nflutterfire upload-crashlytics-symbols --upload-symbols-script-path=\"$PATH_TO_CRASHLYTICS_UPLOAD_SCRIPT\" --platform=ios --apple-project-path=\"${SRCROOT}\" --env-platform-name=\"${PLATFORM_NAME}\" --env-configuration=\"${CONFIGURATION}\" --env-project-dir=\"${PROJECT_DIR}\" --env-built-products-dir=\"${BUILT_PRODUCTS_DIR}\" --env-dwarf-dsym-folder-path=\"${DWARF_DSYM_FOLDER_PATH}\" --env-dwarf-dsym-file-name=\"${DWARF_DSYM_FILE_NAME}\" --env-infoplist-path=\"${INFOPLIST_PATH}\" --default-config=default\n";
+ 		};
+ 		CF317C2283ACCD062E5FB21E /* [CP] Copy Pods Resources */ = {
+ 			isa = PBXShellScriptBuildPhase;
+diff --git a/lib/ads.dart b/lib/ads.dart
+index 6469838..6fedd44 100644
+--- a/lib/ads.dart
++++ b/lib/ads.dart
+@@ -91,8 +91,14 @@ class AdManager {
+   VoidCallback? onFullscreenShow;
+   VoidCallback? onFullscreenHide;
+ 
++  bool _selectionLogged = false;
++
+   void preloadAll() {
+     if (!canRequestAds) return;
++    if (!_selectionLogged) {
++      _selectionLogged = true;
++      _AdUnits.logSelection();
++    }
+     _loadInterstitial();
+     _loadRewarded();
+   }
+@@ -350,9 +356,27 @@ class AdManager {
+   }
+ }
+ 
+-/// 광고 단위 ID. debug/profile 빌드는 항상 Google 공식 테스트 ID.
+-/// release 빌드는 실제 광고 단위(Android 2026-12-16, iOS 2026-11-28 대표 전달).
++/// 시험용 release 빌드에서 Google 공식 테스트 광고 ID를 강제한다 (#478 QA).
++///
++/// `flutter build apk --release --dart-define=BT_FORCE_TEST_ADS=true` 로 켠다.
++/// Android 서명 옵션(`-P debugSign=true`)은 Dart의 [kReleaseMode]를 바꾸지 않으므로
++/// 그것만으로는 테스트 광고가 되지 않는다. 스토어 업로드 빌드에는 이 값을 넣지 않는다.
++const bool kForceTestAds = bool.fromEnvironment('BT_FORCE_TEST_ADS');
++
++/// 테스트 광고 단위를 써야 하는지. debug/profile이거나 [kForceTestAds]면 true.
++@visibleForTesting
++bool useTestAdUnits({
++  bool releaseMode = kReleaseMode,
++  bool forceTest = kForceTestAds,
++}) => !releaseMode || forceTest;
++
++/// 광고 단위 ID. debug/profile 빌드와 [kForceTestAds] 빌드는 항상 Google 공식 테스트 ID.
++/// 그 밖의 release 빌드는 실제 광고 단위(Android 2026-12-16, iOS 2026-11-28 대표 전달).
+ class _AdUnits {
++  /// 앱 시작 때 한 번 남기는 비식별 로그(광고 단위 ID는 찍지 않는다).
++  static void logSelection() =>
++      debugPrint('[ads] unit_set=${useTestAdUnits() ? 'test' : 'release'}');
++
+   static const _testInterstitialAndroid =
+       'ca-app-pub-3940256099942544/1033173712';
+   static const _testInterstitialIos = 'ca-app-pub-3940256099942544/4411468910';
+@@ -367,13 +391,13 @@ class _AdUnits {
+       'ca-app-pub-2629679506425191/5471290158';
+   static const _releaseRewardedIos = 'ca-app-pub-2629679506425191/5675091284';
+ 
+-  static String get interstitial => !kReleaseMode
++  static String get interstitial => useTestAdUnits()
+       ? (Platform.isAndroid ? _testInterstitialAndroid : _testInterstitialIos)
+       : (Platform.isAndroid
+             ? _releaseInterstitialAndroid
+             : _releaseInterstitialIos);
+ 
+-  static String get rewarded => !kReleaseMode
++  static String get rewarded => useTestAdUnits()
+       ? (Platform.isAndroid ? _testRewardedAndroid : _testRewardedIos)
+       : (Platform.isAndroid ? _releaseRewardedAndroid : _releaseRewardedIos);
+ }
+diff --git a/lib/main.dart b/lib/main.dart
+index 07c65d1..4755eee 100644
+--- a/lib/main.dart
++++ b/lib/main.dart
+@@ -187,6 +187,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
+       await NotificationService.init();
+       await NotificationService.scheduleReminders();
+       await NotificationService.debugDumpPending('start');
++      if (kNotifSmoke) await NotificationService.smokeTest(); // #478 시험 빌드 전용
+     } catch (_) {/* 알림 실패는 게임 동작에 영향 없음 */}
+ 
+     // 계정(익명) + 랭킹 (Firebase 미설정이면 자동 비활성 → 목업 랭킹 유지)
+diff --git a/lib/notifications.dart b/lib/notifications.dart
+index a92df4f..063e71a 100644
+--- a/lib/notifications.dart
++++ b/lib/notifications.dart
+@@ -21,6 +21,12 @@ const int kLegacyDailyId = 1;
+ /// 웹이 보낸 마지막 출석일(`SAVE.daily.last`)을 저장하는 SharedPreferences 키.
+ const String kDailyLastKey = 'bt_daily_last';
+ 
++/// #478 시험 빌드 전용 알림 수신 확인(`--dart-define=BT_NOTIF_SMOKE=true`). 기본 false.
++const bool kNotifSmoke = bool.fromEnvironment('BT_NOTIF_SMOKE');
++
++/// [NotificationService.smokeTest]가 쓰는 알림 id(출시 알림 1·2·3·100~113과 겹치지 않음).
++const int kNotifSmokeId = 9478;
++
+ String _pad2(int n) => n < 10 ? '0$n' : '$n';
+ 
+ /// 웹 `normDay()`와 같은 규칙. `2026-1-5` → `2026-01-05`, 그 밖의 형식은 null.
+@@ -249,6 +255,26 @@ class NotificationService {
+     }
+   }
+ 
++  /// #478 시험 빌드 전용(`--dart-define=BT_NOTIF_SMOKE=true`): 권한을 요청하고
++  /// 출시 알림과 같은 채널·예약 방식(inexactAllowWhileIdle)으로 60초 뒤 1건을 예약한다.
++  /// 공용 에뮬레이터 시계를 바꾸지 않고 실제 수신을 확인하기 위한 것이다.
++  /// 서버·Firebase에는 아무것도 쓰지 않는다. 스토어 빌드에는 이 값을 넣지 않는다.
++  static Future<void> smokeTest() async {
++    if (!_ready) return;
++    final granted = await requestPermission();
++    debugPrint('[notif-smoke] permission=${granted ? 'granted' : 'denied'}');
++    final at = tz.TZDateTime.now(tz.local).add(const Duration(seconds: 60));
++    await _plugin.zonedSchedule(
++      id: kNotifSmokeId,
++      title: 'Bounce Tower smoke test (#478)',
++      body: 'AGP 9 release build notification receipt check',
++      scheduledDate: at,
++      notificationDetails: _details,
++      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
++    );
++    debugPrint('[notif-smoke] scheduled id=$kNotifSmokeId in=60s');
++  }
++
+   /// 디버그 빌드 시험용: 대기 중 알림 목록을 로그로 남긴다(#368 에뮬레이터 증빙).
+   static Future<void> debugDumpPending(String tag) async {
+     if (!kDebugMode || !_ready) return;
+diff --git a/lib/remote_config.dart b/lib/remote_config.dart
+index 12acc53..3e5d5da 100644
+--- a/lib/remote_config.dart
++++ b/lib/remote_config.dart
+@@ -61,13 +61,20 @@ class RemoteConfigService {
+         minimumFetchInterval: const Duration(hours: 1),
+       ));
+       await rc.setDefaults(_defaults);
+-      await rc.fetchAndActivate();
++      final changed = await rc.fetchAndActivate();
++      var remoteKeys = 0;
+       for (final key in _defaults.keys) {
+-        _values[key] = _clamp(key, _coerce(_defaults[key], rc.getValue(key)));
++        final v = rc.getValue(key);
++        if (v.source == ValueSource.valueRemote) remoteKeys++;
++        _values[key] = _clamp(key, _coerce(_defaults[key], v));
+       }
+       activated = true;
+-    } catch (_) {
++      // #478 비식별 관측 로그: 값·키 이름·기기 정보는 남기지 않는다.
++      debugPrint('[rc] fetch=ok status=${rc.lastFetchStatus.name} '
++          'activated_new=$changed remote_keys=$remoteKeys/${_defaults.length}');
++    } catch (e) {
+       // 미설정·오프라인·권한오류 → 기본값 유지(게임 정상 동작)
++      debugPrint('[rc] fetch=fail type=${e.runtimeType}');
+     }
+   }
+ 

@@ -61,6 +61,18 @@ Play가 알려 준 시작 위치 `C.I.p`, `X0.d.s`, `X0.d.t`를 1.1.3+9 AAB로 �
 
 분기마다 다시 확인한다(아래 6장 명령).
 
+**#478 재확인 (2026-12-18, Flutter 3.50.3, engine c2f14115ad, AGP 9.3.1)**
+
+- 엔진 소스: `PlatformPlugin.java`에 아래 호출이 그대로 남아 있다. 줄 번호만 바뀌었다.
+  - `:537` `setStatusBarColor`
+  - `:578` `setNavigationBarColor`
+  - `:592` `setNavigationBarDividerColor`
+- `FlutterActivity.java:822`도 API 35 미만에서 `setStatusBarColor`를 호출한다.
+- AGP 9.3.1로 만든 AAB도 `dexdump` + `proguard.map`으로 다시 스캔했다.
+  - 출처는 Flutter 엔진(`PlatformPlugin`, `FlutterActivity`)과 AdMob뿐이다.
+  - 앱 코드(`com.bouncetower`)는 0건이다.
+- → Flutter 3.50.3으로 올려도 이 권고는 해소되지 않는다. 자세한 내용은 `docs/upgrade_flutter350_agp9.md` 8장.
+
 ## 4. 변경 내용
 
 ### 4-1. 디스플레이 컷아웃 모드 (`android/app/src/main/res/values*/styles.xml`)

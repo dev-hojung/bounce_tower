@@ -1,0 +1,68 @@
+# #478 v3 회귀·빌드 증거 (2026-12-18, worktree ~/develop/trials/bounce_tower_478, base dc5de29)
+
+## 1. 빌드 로그 발췌
+- b1_aab: real 158.86 | ✓ Built build/app/outputs/bundle/release/app-release.aab (55.0MB)
+- b1_apk: real 14.58 | ✓ Built build/app/outputs/flutter-apk/app-release.apk (55.3MB)
+- b1_ios: real 228.41 | ✓ Built build/ios/iphoneos/Runner.app (66.1MB)
+- u_aab: real 168.77 | ✓ Built build/app/outputs/bundle/release/app-release.aab (61.6MB)
+- u_apk: real 21.45 | ✓ Built build/app/outputs/flutter-apk/app-release.apk (56.0MB)
+- u_apk_emu: real 65.08 | ✓ Built build/app/outputs/flutter-apk/app-release.apk (56.0MB)
+- u_ios: real 302.00 | ✓ Built build/ios/iphoneos/Runner.app (66.4MB)
+- u_apk_probe: real 156.34 | ✓ Built build/app/outputs/flutter-apk/app-release.apk (56.0MB)
+
+### iOS FlutterFire 단계 (기준선 3.41.2)
+58511:             note: BT_FORCE_TEST_ADS=true test build - skipping Crashlytics dSYM upload (#478)
+58560:             ** BUILD SUCCEEDED **
+### iOS FlutterFire 단계 (업그레이드 3.50.3)
+114577:             note: BT_FORCE_TEST_ADS=true test build - skipping Crashlytics dSYM upload (#478)
+114626:             ** BUILD SUCCEEDED **
+iOS exit=0
+
+### KGP 경고 (업그레이드 AAB)
+WARNING: Your app uses the following plugins that apply Kotlin Gradle Plugin (KGP): firebase_analytics, firebase_auth, firebase_core, firebase_crashlytics, firebase_remote_config, flutter_timezone
+
+## 2. dSYM 가드 단독 확인 (v3_dsym_guard_check.sh, flutterfire는 stub)
+== store build (FLUTTER defines only)
+STUB flutterfire called: upload-crashlytics-symbols
+exit=0
+== store build (no DART_DEFINES)
+STUB flutterfire called: upload-crashlytics-symbols
+exit=0
+== test build (BT_FORCE_TEST_ADS=true)
+note: BT_FORCE_TEST_ADS=true test build - skipping Crashlytics dSYM upload (#478)
+exit=0
+== BT_FORCE_TEST_ADS=false
+STUB flutterfire called: upload-crashlytics-symbols
+exit=0
+
+## 3. Android mapping 업로드 작업 (gradlew --dry-run, 3.50.3/AGP 9.3.1)
+-PdebugSign=true : uploadCrashlyticsMappingFileRelease 없음 (inject* 2건만)
+속성 없음(스토어 조건) : :app:uploadCrashlyticsMappingFileRelease SKIPPED(dry-run 표시) 존재
+
+## 4. 에뮬레이터 (adb devices: emulator-5554 device, API 33, ro.build.type=user)
+### logcat 발췌
+13:44:23 I flutter : [ads] unit_set=test   (u_agp9_emu.apk)
+13:44:49 GrantPermissionsViewModel ... permission=android.permission.POST_NOTIFICATIONS result=6 (Don't allow)
+13:44:50 I flutter : [notif-smoke] permission=denied
+13:44:50 I flutter : [notif-smoke] scheduled id=9478 in=60s
+13:44:55 I flutter : [rc] fetch=ok status=success activated_new=true remote_keys=0/14
+13:47:03 GrantPermissionsViewModel ... POST_NOTIFICATIONS result=4 (Allow)
+13:47:04 I flutter : [notif-smoke] permission=granted
+13:47:10 I flutter : [rc] fetch=ok status=success activated_new=false remote_keys=0/14
+
+### 알림 수신 대조
+u_agp9_emu.apk (업그레이드, 매니페스트 그대로): 알람 13:53:35(window +44s) 등록 → 발화(broadcast history: ScheduledNotificationReceiver enqueue 13:54:19, finish 0ms) → notification_enqueue 0건, NotificationRecord 0건
+b1_base_emu.apk (기준선 3.41.2/AGP 8.11.1, 매니페스트 그대로): 알람 13:58:45 등록 → 13:59:29 발화 → notification_enqueue 0건 (같은 증상 = 기존 문제)
+pm query-receivers -n com.bounce.tower/com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver → No receivers found
+u_agp9_probe.apk (업그레이드 + 0478_v3_notif_receiver_probe.diff): query-receivers → 1건, 14:05:53 예약 → 14:07:38 I notification_enqueue: [10193,17345,com.bounce.tower,9478,NULL,0,Notification(channel=bt_reminders ...)]
+  dumpsys notification: NotificationRecord(pkg=com.bounce.tower id=9478 importance=3 channel=bt_reminders) android.title=Bounce Tower smoke test (#478)
+
+### Firestore 읽기 (쓰기 없음)
+랭킹 화면 Refresh → 'Updated just now' (u_agp9_probe.apk)
+
+### 크래시
+실행 6회(설치 3회 포함) FATAL EXCEPTION 0건
+
+### 종료 후 상태
+versionCode=10 minSdk=24 targetSdk=36
+android.permission.POST_NOTIFICATIONS: granted=true, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]

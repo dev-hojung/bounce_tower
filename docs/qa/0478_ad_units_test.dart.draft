@@ -1,0 +1,31 @@
+// #478 QA 수정 요청 1·2: 시험용 release 빌드의 테스트 광고 ID 강제 검증.
+// test/ 는 #478 owned paths 밖이라 초안으로 둔다. test/ad_units_test.dart 로 옮기면 그대로 돈다.
+// 실행: flutter test test/ad_units_test.dart
+//       flutter test --dart-define=BT_FORCE_TEST_ADS=true test/ad_units_test.dart
+
+import 'package:bounce_tower/ads.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('useTestAdUnits', () {
+    test('debug/profile(releaseMode=false)은 항상 테스트 광고', () {
+      expect(useTestAdUnits(releaseMode: false, forceTest: false), isTrue);
+      expect(useTestAdUnits(releaseMode: false, forceTest: true), isTrue);
+    });
+
+    test('release + BT_FORCE_TEST_ADS=true 는 테스트 광고', () {
+      expect(useTestAdUnits(releaseMode: true, forceTest: true), isTrue);
+    });
+
+    test('release + 플래그 없음(스토어 빌드)만 실제 광고', () {
+      expect(useTestAdUnits(releaseMode: true, forceTest: false), isFalse);
+    });
+
+    test('kForceTestAds는 --dart-define 값을 그대로 따른다', () {
+      const defined = bool.fromEnvironment('BT_FORCE_TEST_ADS');
+      expect(kForceTestAds, defined);
+      // flutter test 는 release 모드가 아니므로 기본 인자 호출은 항상 테스트 광고다.
+      expect(useTestAdUnits(), isTrue);
+    });
+  });
+}
