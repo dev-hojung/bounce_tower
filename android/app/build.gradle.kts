@@ -1,5 +1,6 @@
 import java.util.Properties
 import java.io.FileInputStream
+import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
 
 // 릴리스 서명 — android/key.properties(gitignore 대상)가 있으면 그 키로 서명하고,
 // 없으면 debug 키로 폴백한다(로컬에서 flutter run --release가 그대로 되도록).
@@ -69,6 +70,16 @@ android {
 
     buildTypes {
         release {
+            // #474 Play 권고(R8 최적화): Flutter Gradle 플러그인 기본값에 기대지 않고 명시한다.
+            // 코드 축소·난독화(R8)와 리소스 축소를 켠다. 최적화된 리소스 축소는
+            // gradle.properties의 android.r8.optimizedResourceShrinking(AGP 8.12+)로 켠다.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // #474: debug 서명 시험 빌드(-P debugSign=true)는 R8 mapping을 Crashlytics로 올리지 않는다.
+            // 스토어 업로드 빌드(key.properties 사용)만 올려서 운영 크래시 심볼화에 쓴다.
+            configure<CrashlyticsExtension> {
+                mappingFileUploadEnabled = !forceDebugSign
+            }
             signingConfig = if (useReleaseKey) {
                 signingConfigs.getByName("release")
             } else {

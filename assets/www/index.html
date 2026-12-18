@@ -13,7 +13,7 @@
   /* ===== HUD (게임 중) ===== */
   #hud { position: fixed; top: calc(10px + var(--safe-top, env(safe-area-inset-top))); left: 0; right: 0; text-align: center; pointer-events: none; z-index: 10; display: none; }
   #hud.show { display: block; }
-  #lives { position: fixed; top: 14px; left: calc(14px + var(--safe-left, 0px)); z-index: 11;
+  #lives { position: fixed; top: calc(14px + var(--safe-top, env(safe-area-inset-top))); left: calc(14px + var(--safe-left, 0px)); z-index: 11;
            font-size: 22px; height: 28px; letter-spacing: 2px; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
   #score { color: #fff; font-size: 44px; font-weight: 800; text-shadow: 0 2px 12px rgba(0,0,0,.6); letter-spacing: -1px; }
   #combo { color: #ffd84d; font-size: 18px; font-weight: 700; height: 22px; margin-top: 2px; opacity: 0; transition: opacity .15s; }
@@ -256,7 +256,7 @@
 
   /* ===== 튜닝 패널 ===== */
   #panel { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(12,12,26,.92); z-index: 35;
-           padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); transform: translateY(calc(100% - 30px)); transition: transform .25s; }
+           padding: 10px 14px calc(10px + var(--safe-bottom, env(safe-area-inset-bottom))); transform: translateY(calc(100% - 30px)); transition: transform .25s; }
   #panel.open { transform: translateY(0); }
   #panel.hide { display: none; }
   #panel .grip { text-align: center; color: #6a6a85; font-size: 11px; height: 20px; cursor: pointer; user-select: none; }

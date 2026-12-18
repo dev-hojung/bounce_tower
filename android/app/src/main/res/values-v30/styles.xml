@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- #474 Android 15 엣지 투 엣지 대응: 디스플레이 컷아웃 모드를 API 레벨별로 나눈다.
+         API 30: always 사용(세로 고정 앱이라 shortEdges와 동작이 같다). API 31 이상은 values-v31/.
+         LaunchTheme만 덮어쓴다(NormalTheme은 values/의 것을 그대로 쓴다).
+         ⚠️ dart run flutter_native_splash:create 는 이 폴더를 만들지 않지만, values*/의
+         LaunchTheme을 다시 쓰면서 shortEdges를 되살릴 수 있다. 실행 후 docs/android15_edge_to_edge.md 확인. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+    </style>
+</resources>

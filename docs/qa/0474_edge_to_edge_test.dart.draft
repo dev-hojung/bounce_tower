@@ -1,0 +1,101 @@
+// 업무 #474: Android 15(targetSdk 35+) 엣지 투 엣지·지원 중단 API·R8 권고 대응.
+// 근거·출처 분류: docs/android15_edge_to_edge.md
+import 'dart:io';
+
+import 'package:flutter/painting.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:bounce_tower/main.dart';
+
+String _read(String path) => File(path).readAsStringSync();
+
+const _res = 'android/app/src/main/res';
+
+String? _cutoutMode(String folder) {
+  final m = RegExp(r'windowLayoutInDisplayCutoutMode">(\w+)<')
+      .firstMatch(_read('$_res/$folder/styles.xml'));
+  return m?.group(1);
+}
+
+void main() {
+  group('safeAreaJs (웹 --safe-* 주입)', () {
+    test('네 방향 값을 px로 넣는다', () {
+      final js = safeAreaJs(
+          const EdgeInsets.only(top: 31.5, bottom: 24, left: 0, right: 2));
+      expect(js, contains("d.setProperty('--safe-top','31.5px');"));
+      expect(js, contains("d.setProperty('--safe-bottom','24.0px');"));
+      expect(js, contains("d.setProperty('--safe-left','0.0px');"));
+      expect(js, contains("d.setProperty('--safe-right','2.0px');"));
+    });
+  });
+
+  group('디스플레이 컷아웃 모드 (API 레벨별)', () {
+    test('API 24~27 기본 테마에는 컷아웃 항목이 없다(속성이 API 28 도입)', () {
+      expect(_cutoutMode('values'), isNull);
+      expect(_cutoutMode('values-night'), isNull);
+    });
+
+    test('API 28~29만 shortEdges (always가 API 30 도입, 이 버전에선 지원 중단 아님)', () {
+      expect(_cutoutMode('values-v28'), 'shortEdges');
+      expect(_cutoutMode('values-night-v28'), 'shortEdges');
+    });
+
+    test('API 30 이상은 always (Android 15에서 지원 중단된 shortEdges를 쓰지 않는다)', () {
+      for (final f in [
+        'values-v30',
+        'values-night-v30',
+        'values-v31',
+        'values-night-v31',
+      ]) {
+        expect(_cutoutMode(f), 'always', reason: f);
+      }
+    });
+
+    test('LaunchTheme 배경·스플래시 설정은 그대로다(#81)', () {
+      for (final f in [
+        'values-v28',
+        'values-night-v28',
+        'values-v30',
+        'values-night-v30',
+      ]) {
+        final s = _read('$_res/$f/styles.xml');
+        expect(s, contains('@drawable/launch_background'), reason: f);
+        expect(s, contains('windowDrawsSystemBarBackgrounds">false'), reason: f);
+      }
+    });
+  });
+
+  test('앱 코드는 Android 15 지원 중단 시스템 바 색 API를 직접 부르지 않는다', () {
+    final bad = RegExp(
+        r'setStatusBarColor|setNavigationBarColor|setNavigationBarDividerColor|'
+        r'LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES|systemNavigationBarColor|'
+        r'statusBarColor');
+    final files = [
+      ...Directory('lib').listSync(recursive: true),
+      ...Directory('android/app/src/main/kotlin').listSync(recursive: true),
+    ].whereType<File>().where(
+        (f) => f.path.endsWith('.dart') || f.path.endsWith('.kt'));
+    expect(files, isNotEmpty);
+    for (final f in files) {
+      expect(bad.hasMatch(f.readAsStringSync()), isFalse, reason: f.path);
+    }
+  });
+
+  group('R8 (Play 권고: 앱 최적화)', () {
+    test('release에 코드·리소스 축소를 명시한다', () {
+      final g = _read('android/app/build.gradle.kts');
+      expect(g, contains('isMinifyEnabled = true'));
+      expect(g, contains('isShrinkResources = true'));
+    });
+
+    test('최적화된 리소스 축소를 켠다(AGP 8.12+)', () {
+      expect(_read('android/gradle.properties'),
+          contains('android.r8.optimizedResourceShrinking=true'));
+      final m = RegExp(r'com\.android\.application"\) version "(\d+)\.(\d+)')
+          .firstMatch(_read('android/settings.gradle.kts'))!;
+      final major = int.parse(m.group(1)!), minor = int.parse(m.group(2)!);
+      expect(major == 8 && minor >= 12, isTrue,
+          reason: 'AGP 8.12 이상 9 미만 (9는 별도 업무)');
+    });
+  });
+}

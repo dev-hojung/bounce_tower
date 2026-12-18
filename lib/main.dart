@@ -61,6 +61,17 @@ InAppWebViewSettings gameWebViewSettings() => InAppWebViewSettings(
       mixedContentMode: MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW,
     );
 
+/// 안전영역(노치·펀치홀·제스처 바)을 웹 CSS 변수 `--safe-*`로 넣는 JS(#474).
+///
+/// Android WebView에서는 `env(safe-area-inset-*)`가 0으로 나올 수 있어서
+/// Flutter가 계산한 값을 직접 넣는다. Android 15(targetSdk 35+)는 엣지 투 엣지가
+/// 강제라 이 값이 HUD·모달이 가려지지 않게 하는 유일한 근거다.
+String safeAreaJs(EdgeInsets p) => "var d=document.documentElement.style;"
+    "d.setProperty('--safe-top','${p.top}px');"
+    "d.setProperty('--safe-bottom','${p.bottom}px');"
+    "d.setProperty('--safe-left','${p.left}px');"
+    "d.setProperty('--safe-right','${p.right}px');";
+
 /// 브랜드 배경색(#81). 스플래시(pubspec `flutter_native_splash`), Android NormalTheme
 /// (`res/values/colors.xml` brand_bg), 웹 `html, body`와 반드시 같은 값.
 const Color kBrandBg = Color(0xFF1A0E33);
@@ -137,6 +148,36 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   final RankingService _ranking = RankingService();
   final RemoteConfigService _config = RemoteConfigService();
   InAppWebViewController? _web;
+
+  /// 페이지 로드가 끝나 `--safe-*`를 넣을 수 있는 상태인지.
+  bool _pageReady = false;
+
+  /// 마지막으로 웹에 넣은 안전영역. 같은 값이면 다시 넣지 않는다.
+  EdgeInsets? _injectedSafeArea;
+
+  /// 현재 안전영역을 웹에 넣는다(#474). onLoadStop 한 번만이 아니라 인셋이 바뀔 때마다
+  /// (180° 회전으로 컷아웃이 아래로 감·멀티윈도우·폴더블 접힘·펼침 등) 다시 넣는다.
+  /// 몰입 모드에서 시스템 바를 잠깐 띄우는 것은 인셋을 바꾸지 않는다(API 33 에뮬레이터 확인).
+  /// [force]는 새 페이지 로드 직후처럼 웹 쪽 값이 초기화된 경우에 쓴다.
+  Future<void> _injectSafeArea({bool force = false}) async {
+    final web = _web;
+    if (!mounted || web == null || !_pageReady) return;
+    final p = MediaQuery.paddingOf(context);
+    if (!force && p == _injectedSafeArea) return;
+    _injectedSafeArea = p;
+    if (kDebugMode) debugPrint('[safe-area] inject $p');
+    try {
+      await web.evaluateJavascript(source: safeAreaJs(p));
+    } catch (_) {/* WebView가 정리되는 중이면 무시 */}
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // MediaQuery.paddingOf에 의존을 걸어 둔다 → 안전영역이 바뀌면 여기가 다시 불린다.
+    MediaQuery.paddingOf(context);
+    _injectSafeArea();
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -447,14 +488,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           onLoadStop: (controller, url) async {
             // WebView에서 env(safe-area-inset-*)가 0으로 나오는 환경 대비:
             // Flutter MediaQuery의 실제 안전영역(노치/다이나믹 아일랜드)을 CSS 변수로 주입.
-            if (!mounted) return;
-            final p = MediaQuery.of(context).padding;
-            await controller.evaluateJavascript(source:
-                "var d=document.documentElement.style;"
-                "d.setProperty('--safe-top','${p.top}px');"
-                "d.setProperty('--safe-bottom','${p.bottom}px');"
-                "d.setProperty('--safe-left','${p.left}px');"
-                "d.setProperty('--safe-right','${p.right}px');");
+            // 이후 인셋이 바뀌면 didChangeDependencies가 다시 넣는다(#474).
+            _pageReady = true;
+            await _injectSafeArea(force: true);
           },
         ),
       ),
